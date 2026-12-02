@@ -1,12 +1,16 @@
 import { Module } from '@nestjs/common';
-import { getConnectionToken, getModelToken } from '@nestjs/mongoose';
+import { getConnectionToken } from '@nestjs/mongoose';
 import { getModelForClass } from '@typegoose/typegoose';
 import type { Connection } from 'mongoose';
+import { DRIVER_MODEL } from './driver.model';
 import { Driver } from './driver.schema';
-
-export const DRIVER_MODEL = getModelToken(Driver.name);
+import { DriversController } from './drivers.controller';
+import { DriversRepository } from './drivers.repository';
+import { DriversService } from './drivers.service';
+import { MongooseDriversRepository } from './mongoose-drivers.repository';
 
 @Module({
+  controllers: [DriversController],
   providers: [
     {
       provide: DRIVER_MODEL,
@@ -14,7 +18,9 @@ export const DRIVER_MODEL = getModelToken(Driver.name);
       useFactory: (connection: Connection) =>
         getModelForClass(Driver, { existingConnection: connection }),
     },
+    { provide: DriversRepository, useClass: MongooseDriversRepository },
+    DriversService,
   ],
-  exports: [DRIVER_MODEL],
+  exports: [DriversService, DRIVER_MODEL],
 })
 export class DriversModule {}

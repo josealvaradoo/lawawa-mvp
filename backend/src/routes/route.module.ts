@@ -21,6 +21,6 @@ import { MongooseRoutesRepository } from './mongoose-routes.repository';
     { provide: RoutesRepository, useClass: MongooseRoutesRepository },
     RoutesService,
   ],
-  exports: [RoutesService, ROUTE_MODEL],
+  exports: [RoutesService, RoutesRepository, ROUTE_MODEL],
 })
 export class RoutesModule {}

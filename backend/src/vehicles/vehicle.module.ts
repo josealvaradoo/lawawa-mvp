@@ -21,6 +21,6 @@ import { MongooseVehiclesRepository } from './mongoose-vehicles.repository';
     { provide: VehiclesRepository, useClass: MongooseVehiclesRepository },
     VehiclesService,
   ],
-  exports: [VehiclesService, VEHICLE_MODEL],
+  exports: [VehiclesService, VehiclesRepository, VEHICLE_MODEL],
 })
 export class VehiclesModule {}

@@ -21,6 +21,6 @@ import { MongooseDriversRepository } from './mongoose-drivers.repository';
     { provide: DriversRepository, useClass: MongooseDriversRepository },
     DriversService,
   ],
-  exports: [DriversService, DRIVER_MODEL],
+  exports: [DriversService, DriversRepository, DRIVER_MODEL],
 })
 export class DriversModule {}

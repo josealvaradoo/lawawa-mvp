@@ -2,16 +2,21 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { PageHeader } from "@/components/composed/PageHeader/PageHeader";
+import { FeedbackBanner } from "@/components/composed/FeedbackBanner/FeedbackBanner";
+import { FormErrorSummary, type FormErrorItem } from "@/components/composed/FormErrorSummary/FormErrorSummary";
 import { FormField } from "@/components/composed/FormField/FormField";
+import { useToast } from "@/components/providers/ToastProvider";
+import { PageHeader } from "@/components/composed/PageHeader/PageHeader";
 import { Button } from "@/components/ui/Button/Button";
 import { Drawer } from "@/components/ui/Drawer/Drawer";
 import { Input } from "@/components/ui/Input/Input";
 import { useCreateDriver, useDriver, useUpdateDriver } from "@/hooks/drivers/useDrivers";
 import type { DriverPayload, DriverView } from "@/lib/driver/driver.type";
+import { mapDriverSaveError, type DriverFieldErrors } from "./driver-error";
 
 type DriverFieldName = keyof DriverPayload;
-type DriverErrors = Partial<Record<DriverFieldName, string>>;
+type ErrorOrigin = "client" | "server";
+type ErrorOrigins = Partial<Record<DriverFieldName, ErrorOrigin>>;
 
 const initialValues: DriverPayload = {
   firstName: "",
@@ -23,9 +28,19 @@ const initialValues: DriverPayload = {
   avatar: "",
 };
 
-export interface DriverFormViewProps {
-  id?: string;
-}
+const fieldLabels: Record<DriverFieldName, string> = {
+  firstName: "Nombre",
+  lastName: "Apellido",
+  birthdate: "Fecha de nacimiento",
+  dni: "Cédula",
+  email: "Correo electrónico",
+  phoneNumber: "Teléfono",
+  avatar: "Avatar",
+};
+
+const fieldOrder = Object.keys(fieldLabels) as DriverFieldName[];
+
+const SUCCESS_MESSAGE = "Conductor guardado correctamente.";
 
 function toFormValues(driver: DriverView): DriverPayload {
   return {
@@ -39,8 +54,8 @@ function toFormValues(driver: DriverView): DriverPayload {
   };
 }
 
-function validate(values: DriverPayload): DriverErrors {
-  const errors: DriverErrors = {};
+function validate(values: DriverPayload): DriverFieldErrors {
+  const errors: DriverFieldErrors = {};
 
   if (!values.firstName.trim()) errors.firstName = "El nombre es obligatorio.";
   if (!values.lastName.trim()) errors.lastName = "El apellido es obligatorio.";
@@ -55,14 +70,34 @@ function validate(values: DriverPayload): DriverErrors {
   return errors;
 }
 
+function originsFor(errors: DriverFieldErrors, origin: ErrorOrigin): ErrorOrigins {
+  const result: ErrorOrigins = {};
+  for (const field of fieldOrder) {
+    if (errors[field]) result[field] = origin;
+  }
+  return result;
+}
+
+export interface DriverFormViewProps {
+  id?: string;
+}
+
 export function DriverFormView({ id }: DriverFormViewProps) {
   const router = useRouter();
+  const toast = useToast();
   const createDriver = useCreateDriver();
   const updateDriver = useUpdateDriver();
-  const { data: driver, isPending: isLoadingDriver, isError: isDriverError } = useDriver(id ?? "");
+  const {
+    data: driver,
+    isPending: isLoadingDriver,
+    isError: isDriverError,
+    refetch: refetchDriver,
+  } = useDriver(id ?? "");
   const [values, setValues] = useState<DriverPayload>(initialValues);
-  const [errors, setErrors] = useState<DriverErrors>({});
+  const [errors, setErrors] = useState<DriverFieldErrors>({});
+  const [errorOrigins, setErrorOrigins] = useState<ErrorOrigins>({});
   const [submitError, setSubmitError] = useState("");
+  const [lastPayload, setLastPayload] = useState<DriverPayload | null>(null);
   const seededId = useRef<string | null>(null);
   const isEdit = Boolean(id);
   const mutation = isEdit ? updateDriver : createDriver;
@@ -71,15 +106,30 @@ export function DriverFormView({ id }: DriverFormViewProps) {
   const subtitle = isEdit
     ? "Actualiza los datos del conductor en la flota."
     : "Completa el formulario lateral para registrar un conductor en la flota.";
-  const saveError = submitError || (mutation.isError ? "No se pudo guardar el conductor. Inténtalo de nuevo." : "");
+  const mutationFailure = mutation.isError && !submitError ? mapDriverSaveError(mutation.error) : null;
+  const displayedErrors = mutationFailure && Object.keys(mutationFailure.fieldErrors).length > 0
+    ? mutationFailure.fieldErrors
+    : errors;
+  const displayedOrigins = mutationFailure && Object.keys(mutationFailure.fieldErrors).length > 0
+    ? originsFor(mutationFailure.fieldErrors, "server")
+    : errorOrigins;
+  const saveError = submitError || mutationFailure?.bannerMessage || "";
   const saveLabel = mutation.isPending
     ? (isEdit ? "Guardando cambios…" : "Guardando…")
     : (isEdit ? "Guardar cambios" : "Guardar conductor");
+  const errorSummary: FormErrorItem[] = fieldOrder
+    .filter((field) => Boolean(displayedErrors[field]))
+    .map((field) => ({
+      id: `driver-${field}`,
+      label: fieldLabels[field],
+      message: displayedErrors[field] ?? "",
+    }));
 
   useEffect(() => {
     if (!id || !driver || seededId.current === id) return;
     setValues(toFormValues(driver));
     setErrors({});
+    setErrorOrigins({});
     setSubmitError("");
     seededId.current = id;
   }, [id, driver]);
@@ -87,20 +137,46 @@ export function DriverFormView({ id }: DriverFormViewProps) {
   function updateField<K extends DriverFieldName>(field: K, value: DriverPayload[K]) {
     setValues((current) => ({ ...current, [field]: value }));
     setErrors((current) => ({ ...current, [field]: undefined }));
+    setErrorOrigins((current) => ({ ...current, [field]: undefined }));
+    setSubmitError("");
   }
 
   function handleClose() {
     router.push("/drivers");
   }
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function submitPayload(payload: DriverPayload) {
+    setSubmitError("");
+    try {
+      if (id) {
+        await updateDriver.mutateAsync({ id, payload });
+        router.push(`/drivers/${id}`);
+      } else {
+        await createDriver.mutateAsync(payload);
+        router.push("/drivers");
+      }
+      toast.success(SUCCESS_MESSAGE);
+    } catch (error) {
+      const mapped = mapDriverSaveError(error);
+      setErrors(mapped.fieldErrors);
+      setErrorOrigins(originsFor(mapped.fieldErrors, "server"));
+      setSubmitError(mapped.bannerMessage);
+    }
+  }
+
+  function retrySave() {
+    if (!lastPayload || mutation.isPending) return;
+    void submitPayload(lastPayload);
+  }
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (isBlocked) return;
     const nextErrors = validate(values);
     setErrors(nextErrors);
+    setErrorOrigins(originsFor(nextErrors, "client"));
     if (Object.keys(nextErrors).length > 0) return;
 
-    setSubmitError("");
     const payload: DriverPayload = {
       firstName: values.firstName.trim(),
       lastName: values.lastName.trim(),
@@ -110,24 +186,24 @@ export function DriverFormView({ id }: DriverFormViewProps) {
       phoneNumber: values.phoneNumber.trim(),
       avatar: values.avatar?.trim() ?? "",
     };
-
-    try {
-      if (id) {
-        await updateDriver.mutateAsync({ id, payload });
-        router.push(`/drivers/${id}`);
-      } else {
-        await createDriver.mutateAsync(payload);
-        router.push("/drivers");
-      }
-    } catch {
-      setSubmitError("No se pudo guardar el conductor. Inténtalo de nuevo.");
-    }
+    setLastPayload(payload);
+    void submitPayload(payload);
   }
 
   function textField(field: DriverFieldName, label: string, placeholder: string, options?: { type?: string; hint?: string }) {
+    const message = displayedErrors[field];
+    const controlId = `driver-${field}`;
+
     return (
-      <FormField label={label} schemaKey={field} hint={options?.hint}>
+      <FormField
+        label={label}
+        schemaKey={field}
+        hint={options?.hint}
+        controlId={controlId}
+        error={displayedOrigins[field] === "server" ? message : undefined}
+      >
         <Input
+          id={controlId}
           label={label}
           hideLabel
           name={field}
@@ -135,7 +211,7 @@ export function DriverFormView({ id }: DriverFormViewProps) {
           placeholder={placeholder}
           value={values[field] ?? ""}
           onChange={(event) => updateField(field, event.target.value)}
-          error={errors[field]}
+          error={displayedOrigins[field] === "client" ? message : undefined}
         />
       </FormField>
     );
@@ -152,20 +228,27 @@ export function DriverFormView({ id }: DriverFormViewProps) {
         footer={
           <div className="flex justify-end gap-3">
             <Button variant="secondary" onClick={handleClose}>Cancelar</Button>
-            <Button type="submit" disabled={isBlocked || mutation.isPending}>{saveLabel}</Button>
+            <Button type="submit" busy={mutation.isPending} disabled={isBlocked}>{saveLabel}</Button>
           </div>
         }
       >
         <div className="space-y-5">
           {isEdit && isLoadingDriver ? (
-            <p role="status" className="text-sm text-text-secondary">Cargando datos del conductor…</p>
+            <FeedbackBanner tone="loading" title="Cargando datos del conductor…" onRetry={() => void refetchDriver()}>
+              Estamos obteniendo la ficha del conductor.
+            </FeedbackBanner>
           ) : null}
           {isEdit && isDriverError ? (
-            <p role="alert" className="text-sm text-status-incident-text">
-              No se pudo cargar el conductor. Inténtalo de nuevo.
-            </p>
+            <FeedbackBanner tone="error" title="No se pudo cargar el conductor." onRetry={() => void refetchDriver()}>
+              Revisa la conexión e inténtalo de nuevo.
+            </FeedbackBanner>
           ) : null}
-          {saveError ? <p role="alert" className="text-sm text-status-incident-text">{saveError}</p> : null}
+          {saveError ? (
+            <FeedbackBanner tone="error" title="Conductor no guardado" onRetry={lastPayload ? retrySave : undefined}>
+              {saveError}
+            </FeedbackBanner>
+          ) : null}
+          <FormErrorSummary errors={errorSummary} />
           {textField("firstName", "Nombre", "Carlos")}
           {textField("lastName", "Apellido", "Ramírez")}
           {textField("birthdate", "Fecha de nacimiento", "", { type: "date" })}

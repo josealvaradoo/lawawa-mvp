@@ -32,3 +32,17 @@ export function dutyOverlapMessage(error: unknown): string {
   }
   return GENERIC_CONFLICT;
 }
+
+export type DutyConflictField = "vehicleId" | "driverId";
+
+/** Maps the backend 409 body to the control that must be corrected. */
+export function dutyConflictField(error: unknown): DutyConflictField | null {
+  if (!(error instanceof HttpError) || error.status !== 409) return null;
+
+  const message = backendMessage(error.body).toLocaleLowerCase("es");
+  if (message.includes("vehicle") || message.includes("vehículo") || message.includes("vehiculo")) {
+    return "vehicleId";
+  }
+  if (message.includes("driver") || message.includes("conductor")) return "driverId";
+  return null;
+}

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "mapbox-gl/dist/mapbox-gl.css";
 import { QueryProvider } from "@/components/providers/QueryProvider";
+import { ToastProvider } from "@/components/providers/ToastProvider";
 import tokens from "@/styles/tokens.module.css";
 import "./globals.css";
 
@@ -13,7 +14,9 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html lang="es">
       <body className={`${tokens.themeRoot} bg-surface-canvas font-wawa-sans text-text-primary antialiased`}>
-        <QueryProvider>{children}</QueryProvider>
+        <ToastProvider>
+          <QueryProvider>{children}</QueryProvider>
+        </ToastProvider>
       </body>
     </html>
   );

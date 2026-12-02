@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { AppShell } from "@/components/layout/AppShell/AppShell";
+import { EmptyState } from "@/components/composed/EmptyState/EmptyState";
+import { FeedbackBanner } from "@/components/composed/FeedbackBanner/FeedbackBanner";
 import { KpiCard } from "@/components/composed/KpiCard/KpiCard";
 import { PageHeader } from "@/components/composed/PageHeader/PageHeader";
 import { StatusPill } from "@/components/composed/StatusPill/StatusPill";
@@ -26,15 +28,50 @@ export function OverviewView() {
   const vehicleRows = vehicles.data ?? [];
   const routeRows = routes.data ?? [];
   const dutyRows = duties.data ?? [];
-  const isError = drivers.isError || vehicles.isError || routes.isError || duties.isError;
-  const isLoading = drivers.isLoading || vehicles.isLoading || routes.isLoading || duties.isLoading;
+  const queries = [drivers, vehicles, routes, duties];
+  const isError = queries.some((query) => query.isError);
+  const isLoading = queries.some((query) => query.isPending || query.isLoading);
+  const retryFailedQueries = () => {
+    for (const query of queries) {
+      if (query.isError) void query.refetch();
+    }
+  };
 
-  if (isError) return <AppShell><PageHeader title="Resumen" subtitle="No fue posible cargar los datos del backend." /></AppShell>;
-  if (isLoading) return <AppShell><PageHeader title="Resumen" subtitle="Cargando datos del backend…" /></AppShell>;
+  const header = (
+    <PageHeader
+      title="Resumen"
+      subtitle="Estado operativo de la flota y los turnos programados."
+      action={<Link href="/duties/new"><Button>Nuevo turno</Button></Link>}
+    />
+  );
+
+  if (isError) {
+    return (
+      <AppShell>
+        {header}
+        <FeedbackBanner
+          tone="error"
+          title="No se pudieron cargar el resumen"
+          onRetry={retryFailedQueries}
+        >
+          No se pudieron cargar los datos del resumen. Inténtalo de nuevo.
+        </FeedbackBanner>
+      </AppShell>
+    );
+  }
+
+  if (isLoading) {
+    return (
+      <AppShell>
+        {header}
+        <FeedbackBanner tone="loading">Cargando datos del resumen…</FeedbackBanner>
+      </AppShell>
+    );
+  }
 
   return (
     <AppShell>
-      <PageHeader title="Resumen" subtitle="Estado operativo de la flota y los turnos programados." action={<Link href="/duties/new"><Button>Nuevo turno</Button></Link>} />
+      {header}
 
       <div className={styles.kpis}>
         <KpiCard label="Turnos" value={dutyRows.length} foot="registrados" />
@@ -45,27 +82,35 @@ export function OverviewView() {
 
       <div className={styles.grid}>
         <Card title="Turnos registrados">
-          <Table
-            caption="Turnos registrados"
-            columns={[
-              { key: "id", header: "ID", mono: true },
-              { key: "start", header: "Inicio", mono: true },
-              { key: "route", header: "Ruta" },
-              { key: "driver", header: "Conductor" },
-              { key: "status", header: "Estado" },
-            ]}
-            rows={dutyRows.slice(0, 5).map((duty) => {
-              const route = routeRows.find((item) => item.id === duty.routeId);
-              const driver = driverRows.find((item) => item.id === duty.driverId);
-              return {
-                id: <span className="font-wawa-mono tabular-nums" title={duty.id}>{shortDutyId(duty.id)}</span>,
-                start: formatDateTime(duty.startAt),
-                route: route?.name ?? duty.routeId,
-                driver: driver ? driver.firstName + " " + driver.lastName : duty.driverId,
-                status: <StatusPill label={duty.isActive ? "Activo" : "Inactivo"} tone={duty.isActive ? "active" : "offline"} />,
-              };
-            })}
-          />
+          {dutyRows.length === 0 ? (
+            <EmptyState
+              title="Todavía no hay turnos programados"
+              description="Registra un turno para comenzar a planificar la operación de la flota."
+              action={<Link href="/duties/new"><Button>Crear primer turno</Button></Link>}
+            />
+          ) : (
+            <Table
+              caption="Turnos registrados"
+              columns={[
+                { key: "id", header: "ID", mono: true },
+                { key: "start", header: "Inicio", mono: true },
+                { key: "route", header: "Ruta" },
+                { key: "driver", header: "Conductor" },
+                { key: "status", header: "Estado" },
+              ]}
+              rows={dutyRows.slice(0, 5).map((duty) => {
+                const route = routeRows.find((item) => item.id === duty.routeId);
+                const driver = driverRows.find((item) => item.id === duty.driverId);
+                return {
+                  id: <span className="font-wawa-mono tabular-nums" title={duty.id}>{shortDutyId(duty.id)}</span>,
+                  start: formatDateTime(duty.startAt),
+                  route: route?.name ?? duty.routeId,
+                  driver: driver ? driver.firstName + " " + driver.lastName : duty.driverId,
+                  status: <StatusPill label={duty.isActive ? "Activo" : "Inactivo"} tone={duty.isActive ? "active" : "offline"} />,
+                };
+              })}
+            />
+          )}
         </Card>
 
         <Card title="Flota registrada">

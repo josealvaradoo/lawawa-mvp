@@ -12,18 +12,25 @@ const mocks = vi.hoisted(() => ({
   useAllRoutes: vi.fn(),
   useAllVehicles: vi.fn(),
   useAllDrivers: vi.fn(),
+  useAllDuties: vi.fn(),
   useDuty: vi.fn(),
   useCreateDuty: vi.fn(),
   useUpdateDuty: vi.fn(),
+  toastSuccess: vi.fn(),
+  toastError: vi.fn(),
 }));
 
 vi.mock("@/hooks/routes/useRoutes", () => ({ useAllRoutes: mocks.useAllRoutes }));
 vi.mock("@/hooks/vehicles/useVehicles", () => ({ useAllVehicles: mocks.useAllVehicles }));
 vi.mock("@/hooks/drivers/useDrivers", () => ({ useAllDrivers: mocks.useAllDrivers }));
 vi.mock("@/hooks/duties/useDuties", () => ({
+  useAllDuties: mocks.useAllDuties,
   useDuty: mocks.useDuty,
   useCreateDuty: mocks.useCreateDuty,
   useUpdateDuty: mocks.useUpdateDuty,
+}));
+vi.mock("@/components/providers/ToastProvider", () => ({
+  useToast: () => ({ success: mocks.toastSuccess, error: mocks.toastError, info: vi.fn(), dismiss: vi.fn() }),
 }));
 
 const routeId = "507f1f77bcf86cd799439013";
@@ -114,11 +121,27 @@ function localInputValue(value: string): string {
   ].join("-") + "T" + pad(date.getHours()) + ":" + pad(date.getMinutes());
 }
 
+function iso(local: string): string {
+  return new Date(local).toISOString();
+}
+
+function overlappingDuty(id: string, overrides: Partial<DutyView> = {}): DutyView {
+  return {
+    ...created,
+    id,
+    driverId: "p2",
+    startAt: iso("2026-05-23T09:00"),
+    endAt: iso("2026-05-23T09:30"),
+    ...overrides,
+  };
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.useAllRoutes.mockReturnValue(mockQuery(routes));
   mocks.useAllVehicles.mockReturnValue(mockQuery(vehicles));
   mocks.useAllDrivers.mockReturnValue(mockQuery(drivers));
+  mocks.useAllDuties.mockReturnValue(mockQuery([]));
   mocks.useDuty.mockReturnValue(mockQuery(undefined));
   mocks.useCreateDuty.mockReturnValue(mockMutation(vi.fn<Mutate>().mockResolvedValue(created)));
   mocks.useUpdateDuty.mockReturnValue(mockMutation(vi.fn<Mutate>().mockResolvedValue(created)));
@@ -165,6 +188,56 @@ describe("DutyForm selectors", () => {
   });
 });
 
+describe("DutyForm validation", () => {
+  it("muestra el error de cada campo modificado y un resumen que enlaza al control", async () => {
+    const user = userEvent.setup();
+    renderForm();
+
+    await user.selectOptions(screen.getByLabelText("Vehículo"), "");
+    fireEvent.change(screen.getByLabelText("Inicio del turno"), { target: { value: startAt } });
+    fireEvent.change(screen.getByLabelText("Fin del turno"), { target: { value: "2026-05-23T07:00" } });
+
+    expect(document.getElementById("vehicleId-error")).toHaveTextContent("Selecciona un vehículo.");
+    expect(document.getElementById("startAt-error")).not.toBeInTheDocument();
+    expect(document.getElementById("endAt-error")).toHaveTextContent("La hora de fin debe ser posterior a la hora de inicio.");
+    expect(screen.getByText("Revisa los campos marcados:")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Fin del turno/ })).toHaveAttribute("href", "#endAt");
+  });
+
+  it("muestra una advertencia por cada solapamiento local y bloquea el guardado", async () => {
+    const user = userEvent.setup();
+    const mutateAsync = vi.fn<Mutate>().mockResolvedValue(created);
+    mocks.useCreateDuty.mockReturnValue(mockMutation(mutateAsync));
+    mocks.useAllDuties.mockReturnValue(mockQuery([
+      overlappingDuty("d-veh", { driverId: "p2" }),
+      overlappingDuty("d-conductor", { vehicleId: "v2", driverId }),
+    ]));
+    const { onSaved } = renderForm();
+
+    await fillForm(user);
+
+    expect(screen.getByText("Posibles conflictos de asignación")).toBeInTheDocument();
+    expect(screen.getByText("Posible solapamiento de vehículo con el turno d-veh")).toBeInTheDocument();
+    expect(screen.getByText("Posible solapamiento de conductor con el turno d-conductor")).toBeInTheDocument();
+    expect(screen.getByText(/Cambia el vehículo o ajusta el horario/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Guardar turno" })).toBeDisabled();
+
+    await user.click(screen.getByRole("button", { name: "Guardar turno" }));
+    expect(mutateAsync).not.toHaveBeenCalled();
+    expect(onSaved).not.toHaveBeenCalled();
+  });
+
+  it("no muestra conflictos cuando el turno solapado está inactivo", async () => {
+    const user = userEvent.setup();
+    mocks.useAllDuties.mockReturnValue(mockQuery([overlappingDuty("d-inactivo", { isActive: false })]));
+    renderForm();
+
+    await fillForm(user);
+
+    expect(screen.queryByText(/Posible solapamiento/)).not.toBeInTheDocument();
+  });
+});
+
 describe("DutyForm create", () => {
   it("envía un DutyPayload con los identificadores seleccionados y devuelve el DutyView creado", async () => {
     const user = userEvent.setup();
@@ -183,7 +256,18 @@ describe("DutyForm create", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
-  it("muestra en español el conflicto de vehículo devuelto por el backend", async () => {
+  it("avisa con un toast de éxito antes de llamar a onSaved", async () => {
+    const user = userEvent.setup();
+    const { onSaved } = renderForm();
+
+    await fillForm(user);
+    await user.click(screen.getByRole("button", { name: "Guardar turno" }));
+
+    await waitFor(() => expect(mocks.toastSuccess).toHaveBeenCalledWith("Turno guardado correctamente."));
+    expect(mocks.toastSuccess.mock.invocationCallOrder[0]).toBeLessThan(onSaved.mock.invocationCallOrder[0]);
+  });
+
+  it("muestra en español el conflicto de vehículo devuelto por el backend y marca el campo", async () => {
     const user = userEvent.setup();
     mocks.useCreateDuty.mockReturnValue(mockMutation(vi.fn<Mutate>().mockRejectedValue(conflict("vehicle"))));
     const { onSaved } = renderForm();
@@ -191,11 +275,15 @@ describe("DutyForm create", () => {
     await fillForm(user);
     await user.click(screen.getByRole("button", { name: "Guardar turno" }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("El vehículo ya tiene un turno solapado en ese horario.");
+    const alerts = await screen.findAllByRole("alert");
+    expect(alerts.some((alert) => alert.textContent?.includes("El vehículo ya tiene un turno solapado en ese horario."))).toBe(true);
+    expect(document.getElementById("vehicleId-error")).toHaveTextContent("El vehículo ya tiene un turno solapado en ese horario.");
+    expect(screen.getByLabelText("Vehículo")).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByLabelText("Conductor")).not.toHaveAttribute("aria-invalid", "true");
     expect(onSaved).not.toHaveBeenCalled();
   });
 
-  it("muestra en español el conflicto de conductor devuelto por el backend", async () => {
+  it("muestra en español el conflicto de conductor devuelto por el backend y marca el campo", async () => {
     const user = userEvent.setup();
     mocks.useCreateDuty.mockReturnValue(mockMutation(vi.fn<Mutate>().mockRejectedValue(conflict("driver"))));
     renderForm();
@@ -203,7 +291,11 @@ describe("DutyForm create", () => {
     await fillForm(user);
     await user.click(screen.getByRole("button", { name: "Guardar turno" }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("El conductor ya tiene un turno solapado en ese horario.");
+    const alerts = await screen.findAllByRole("alert");
+    expect(alerts.some((alert) => alert.textContent?.includes("El conductor ya tiene un turno solapado en ese horario."))).toBe(true);
+    expect(document.getElementById("driverId-error")).toHaveTextContent("El conductor ya tiene un turno solapado en ese horario.");
+    expect(screen.getByLabelText("Conductor")).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByLabelText("Vehículo")).not.toHaveAttribute("aria-invalid", "true");
   });
 
   it("muestra el error de la mutación informado por el hook", () => {
@@ -223,7 +315,7 @@ describe("DutyForm create", () => {
     fireEvent.change(screen.getByLabelText("Fin del turno"), { target: { value: "2026-05-23T07:00" } });
     await user.click(screen.getByRole("button", { name: "Guardar turno" }));
 
-    expect(screen.getByRole("alert")).toHaveTextContent("La hora de fin debe ser posterior a la hora de inicio.");
+    expect(document.getElementById("endAt-error")).toHaveTextContent("La hora de fin debe ser posterior a la hora de inicio.");
     expect(mutateAsync).not.toHaveBeenCalled();
   });
 
@@ -271,7 +363,22 @@ describe("DutyForm edit", () => {
 
     await user.click(screen.getByRole("button", { name: "Guardar cambios" }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("El vehículo ya tiene un turno solapado en ese horario.");
+    const alerts = await screen.findAllByRole("alert");
+    expect(alerts.some((alert) => alert.textContent?.includes("El vehículo ya tiene un turno solapado en ese horario."))).toBe(true);
+  });
+
+  it("no informa como conflicto el propio turno que se está editando", async () => {
+    const user = userEvent.setup();
+    mocks.useDuty.mockReturnValue(mockQuery(created));
+    mocks.useAllDuties.mockReturnValue(mockQuery([created]));
+    const mutateAsync = vi.fn<Mutate>().mockResolvedValue(created);
+    mocks.useUpdateDuty.mockReturnValue(mockMutation(mutateAsync));
+    renderForm(dutyId);
+
+    await waitFor(() => expect(screen.getByLabelText("Ruta")).toHaveValue(routeId));
+    expect(screen.queryByText(/Posible solapamiento/)).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Guardar cambios" }));
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalled());
   });
 
   it("muestra carga y error del detalle en español", () => {

@@ -1,14 +1,19 @@
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { DutyView } from "@/lib/duty/duty.type";
 import { DutyDetail } from "./DutyDetail";
 
 const mocks = vi.hoisted(() => ({
   useDuty: vi.fn(),
+  useAllDuties: vi.fn(),
   usePathname: vi.fn(),
 }));
 
-vi.mock("@/hooks/duties/useDuties", () => ({ useDuty: mocks.useDuty }));
+vi.mock("@/hooks/duties/useDuties", () => ({
+  useDuty: mocks.useDuty,
+  useAllDuties: mocks.useAllDuties,
+}));
 vi.mock("next/navigation", () => ({
   usePathname: mocks.usePathname,
   useRouter: () => ({ push: vi.fn() }),
@@ -34,6 +39,7 @@ function mockDetail(data: DutyView | undefined = duty) {
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.usePathname.mockReturnValue("/duties/d7");
+  mocks.useAllDuties.mockReturnValue({ data: [duty], isPending: false, isError: false });
   mockDetail();
 });
 
@@ -62,5 +68,51 @@ describe("DutyDetail", () => {
     render(<DutyDetail id="missing" />);
 
     expect(screen.queryByRole("link", { name: "Editar turno" })).not.toBeInTheDocument();
+  });
+
+  it("no muestra conflicto cuando solo está el turno consultado", () => {
+    render(<DutyDetail id={duty.id} />);
+
+    expect(screen.queryByText(/Posible solapamiento/)).not.toBeInTheDocument();
+  });
+
+  it("muestra una insignia incident con el conflicto calculado desde los turnos activos", () => {
+    const overlapping: DutyView = {
+      ...duty,
+      id: "d9",
+      driverId: "p2",
+      startAt: "2026-05-23T08:30:00.000Z",
+      endAt: "2026-05-23T09:00:00.000Z",
+    };
+    mocks.useAllDuties.mockReturnValue({ data: [duty, overlapping], isPending: false, isError: false });
+    render(<DutyDetail id={duty.id} />);
+
+    expect(screen.getByText("Posible solapamiento de vehículo con el turno d9")).toBeInTheDocument();
+    expect(screen.getByLabelText(/Cambia el vehículo o ajusta el horario/)).toBeInTheDocument();
+  });
+
+  it("ofrece reintentar cuando falla la carga del turno", async () => {
+    const refetch = vi.fn();
+    mocks.useDuty.mockReturnValue({ data: undefined, isPending: false, isError: true, refetch });
+
+    render(<DutyDetail id={duty.id} />);
+
+    expect(screen.getByRole("alert")).toHaveTextContent("No se pudo cargar el turno.");
+    await userEvent.click(screen.getByRole("button", { name: "Reintentar" }));
+    expect(refetch).toHaveBeenCalledOnce();
+  });
+
+  it("ignora turnos inactivos al mostrar conflictos", () => {
+    const overlapping: DutyView = {
+      ...duty,
+      id: "d-inactivo",
+      startAt: "2026-05-23T08:30:00.000Z",
+      endAt: "2026-05-23T09:00:00.000Z",
+      isActive: false,
+    };
+    mocks.useAllDuties.mockReturnValue({ data: [duty, overlapping], isPending: false, isError: false });
+    render(<DutyDetail id={duty.id} />);
+
+    expect(screen.queryByText(/Posible solapamiento/)).not.toBeInTheDocument();
   });
 });

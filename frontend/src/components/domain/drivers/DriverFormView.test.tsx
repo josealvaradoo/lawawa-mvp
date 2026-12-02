@@ -1,6 +1,8 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ToastProvider } from "@/components/providers/ToastProvider";
+import { HttpError } from "@/lib/http";
 import type { DriverView } from "@/lib/driver/driver.type";
 import { DriverFormView } from "./DriverFormView";
 
@@ -8,6 +10,7 @@ const {
   createMutate,
   updateMutate,
   push,
+  detailRefetch,
   useCreateDriver,
   useUpdateDriver,
   useDriver,
@@ -15,6 +18,7 @@ const {
   createMutate: vi.fn(),
   updateMutate: vi.fn(),
   push: vi.fn(),
+  detailRefetch: vi.fn(),
   useCreateDriver: vi.fn(),
   useUpdateDriver: vi.fn(),
   useDriver: vi.fn(),
@@ -45,11 +49,21 @@ const expectedPayload = {
 };
 
 function mockDetail(result: Record<string, unknown> = {}) {
-  useDriver.mockReturnValue({ data: storedDriver, isPending: false, isError: false, ...result });
+  useDriver.mockReturnValue({
+    data: storedDriver,
+    isPending: false,
+    isError: false,
+    refetch: detailRefetch,
+    ...result,
+  });
 }
 
 function renderForm(id?: string) {
-  return render(<DriverFormView id={id} />);
+  return render(
+    <ToastProvider>
+      <DriverFormView id={id} />
+    </ToastProvider>,
+  );
 }
 
 async function fillRequiredFields() {
@@ -73,7 +87,12 @@ describe("DriverFormView", () => {
     updateMutate.mockResolvedValue({ id: "DRV-1042" });
     useCreateDriver.mockReturnValue({ mutateAsync: createMutate, isPending: false, isError: false });
     useUpdateDriver.mockReturnValue({ mutateAsync: updateMutate, isPending: false, isError: false });
-    useDriver.mockReturnValue({ data: undefined, isPending: false, isError: false });
+    useDriver.mockReturnValue({
+      data: undefined,
+      isPending: false,
+      isError: false,
+      refetch: detailRefetch,
+    });
   });
 
   it("muestra títulos y botón de creación en español cuando no hay id", () => {
@@ -135,6 +154,61 @@ describe("DriverFormView", () => {
     expect(createMutate.mock.calls[0][0]).not.toHaveProperty("isActive");
     expect(updateMutate).not.toHaveBeenCalled();
     expect(push).toHaveBeenCalledWith("/drivers");
+  });
+
+  it("anuncia con un toast el alta correcta del conductor", async () => {
+    const user = userEvent.setup();
+    renderForm();
+    await fillRequiredFields();
+
+    await user.click(screen.getByRole("button", { name: "Guardar conductor" }));
+
+    expect(screen.getByRole("status")).toHaveTextContent("Conductor guardado correctamente.");
+    expect(push).toHaveBeenCalledWith("/drivers");
+  });
+
+  it("anuncia con un toast la actualización correcta del conductor", async () => {
+    const user = userEvent.setup();
+    mockDetail();
+    renderForm("DRV-1042");
+
+    await user.click(screen.getByRole("button", { name: "Guardar cambios" }));
+
+    expect(screen.getByRole("status")).toHaveTextContent("Conductor guardado correctamente.");
+    expect(push).toHaveBeenCalledWith("/drivers/DRV-1042");
+  });
+
+  it("mapea errores de campo del backend, resume los desconocidos y enfoca el control", async () => {
+    const user = userEvent.setup();
+    createMutate.mockRejectedValueOnce(new HttpError(
+      400,
+      JSON.stringify({
+        statusCode: 400,
+        message: ["email must be an email", "unexpected payload"],
+        error: "Bad Request",
+      }),
+      "http://api.test/drivers",
+    ));
+    renderForm();
+    await fillRequiredFields();
+
+    await user.click(screen.getByRole("button", { name: "Guardar conductor" }));
+
+    const email = screen.getByLabelText("Correo electrónico");
+    expect(email).toHaveAttribute("id", "driver-email");
+    expect(email).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getAllByText("Introduce un correo electrónico válido.")).toHaveLength(1);
+    expect(screen.getAllByRole("alert").some((node) => (
+      node.textContent?.includes("Los datos del conductor no son válidos. Revisa los campos marcados.")
+    ))).toBe(true);
+
+    const summaryLink = screen.getByRole("link", {
+      name: /Correo electrónico: Introduce un correo electrónico válido\./,
+    });
+    expect(summaryLink).toHaveAttribute("href", "#driver-email");
+    await user.click(summaryLink);
+    expect(email).toHaveFocus();
+    expect(push).not.toHaveBeenCalled();
   });
 
   it("muestra un error en español cuando la mutación falla", async () => {
@@ -200,22 +274,32 @@ describe("DriverFormView", () => {
     expect(push).not.toHaveBeenCalled();
   });
 
-  it("muestra carga del query y bloquea el guardado mientras se obtiene el conductor", () => {
+  it("muestra carga accesible y reintenta con refetch mientras se obtiene el conductor", async () => {
+    const user = userEvent.setup();
     mockDetail({ data: undefined, isPending: true });
     renderForm("DRV-1042");
 
-    expect(screen.getByText("Cargando datos del conductor…")).toBeInTheDocument();
+    const banner = screen.getByRole("status");
+    expect(banner).toHaveTextContent("Cargando datos del conductor…");
+    expect(banner).toHaveAttribute("aria-live", "polite");
+    await user.click(within(banner).getByRole("button", { name: "Reintentar" }));
+    expect(detailRefetch).toHaveBeenCalledOnce();
     expect(screen.getByRole("button", { name: "Guardar cambios" })).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
     expect(updateMutate).not.toHaveBeenCalled();
     expect(push).not.toHaveBeenCalled();
   });
 
-  it("muestra el error del query y bloquea el guardado", () => {
+  it("muestra el error accesible del query y reintenta con refetch", async () => {
+    const user = userEvent.setup();
     mockDetail({ data: undefined, isError: true });
     renderForm("DRV-1042");
 
-    expect(screen.getByRole("alert")).toHaveTextContent("No se pudo cargar el conductor.");
+    const banner = screen.getByRole("alert");
+    expect(banner).toHaveTextContent("No se pudo cargar el conductor.");
+    expect(banner).toHaveAttribute("aria-live", "assertive");
+    await user.click(within(banner).getByRole("button", { name: "Reintentar" }));
+    expect(detailRefetch).toHaveBeenCalledOnce();
     expect(screen.getByRole("button", { name: "Guardar cambios" })).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
     expect(updateMutate).not.toHaveBeenCalled();
@@ -227,7 +311,9 @@ describe("DriverFormView", () => {
     useUpdateDriver.mockReturnValue({ mutateAsync: updateMutate, isPending: true, isError: false });
     renderForm("DRV-1042");
 
-    expect(screen.getByRole("button", { name: "Guardando cambios…" })).toBeDisabled();
+    const button = screen.getByRole("button", { name: "Guardando cambios…" });
+    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute("aria-busy", "true");
   });
 
   it("muestra el error de useUpdateDriver sin navegar", () => {

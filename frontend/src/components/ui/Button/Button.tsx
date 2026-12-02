@@ -8,6 +8,7 @@ export type ButtonSize = "sm" | "md";
 export interface ButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "className"> {
   variant?: ButtonVariant;
   size?: ButtonSize;
+  busy?: boolean;
   className?: string;
   children: ReactNode;
 }
@@ -23,13 +24,16 @@ const sizes: Record<ButtonSize, string> = {
   md: "h-10 px-4 text-sm",
 };
 
-export function Button({ variant = "primary", size = "md", type = "button", className, children, ...props }: ButtonProps) {
+export function Button({ variant = "primary", size = "md", busy = false, type = "button", className, children, disabled, ...props }: ButtonProps) {
   return (
     <button
       type={type}
+      disabled={disabled || busy}
+      aria-busy={busy || undefined}
       className={cn(styles.root, "inline-flex items-center justify-center gap-2 rounded-control font-semibold transition-colors", variants[variant], sizes[size], className)}
       {...props}
     >
+      {busy ? <span aria-hidden="true" className="h-3.5 w-3.5 animate-spin rounded-pill border-2 border-current border-t-transparent" /> : null}
       {children}
     </button>
   );

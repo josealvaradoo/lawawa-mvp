@@ -8,6 +8,7 @@ const query = vi.hoisted(() => ({
   data: [] as unknown[],
   isPending: false,
   isError: false,
+  refetch: vi.fn(),
 }));
 
 vi.mock("@/hooks/vehicles/useVehicles", () => ({ useAllVehicles: () => query }));
@@ -59,6 +60,7 @@ describe("VehiclesView", () => {
     query.data = vehicles;
     query.isPending = false;
     query.isError = false;
+    query.refetch.mockReset();
   });
 
   it("muestra el encabezado, los KPI y los enlaces de navegación en español", () => {
@@ -119,5 +121,15 @@ describe("VehiclesView", () => {
 
     expect(screen.getByRole("alert")).toHaveTextContent("No se pudieron cargar los vehículos.");
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
+  });
+
+  it("permite reintentar la consulta cuando falla la carga de la flota", async () => {
+    const user = userEvent.setup();
+    query.isError = true;
+    renderView();
+
+    await user.click(screen.getByRole("button", { name: "Reintentar" }));
+
+    expect(query.refetch).toHaveBeenCalledOnce();
   });
 });

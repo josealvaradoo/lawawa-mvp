@@ -21,4 +21,16 @@ describe("Button", () => {
 
     expect(onClick).not.toHaveBeenCalled();
   });
+
+  it("blocks clicks and exposes busy state while saving", async () => {
+    const onClick = vi.fn();
+    render(<Button busy onClick={onClick}>Guardando…</Button>);
+
+    const button = screen.getByRole("button", { name: /Guardando/ });
+    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute("aria-busy", "true");
+
+    await userEvent.click(button);
+    expect(onClick).not.toHaveBeenCalled();
+  });
 });

@@ -1,9 +1,16 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { DriverView } from "@/lib/driver/driver.type";
 import { DriverDetailView } from "./DriverDetailView";
 
-const { useDriver } = vi.hoisted(() => ({ useDriver: vi.fn() }));
+const {
+  useDriver,
+  detailRefetch,
+} = vi.hoisted(() => ({
+  useDriver: vi.fn(),
+  detailRefetch: vi.fn(),
+}));
 vi.mock("@/hooks/drivers/useDrivers", () => ({ useDriver }));
 
 const driver: DriverView = {
@@ -19,7 +26,13 @@ const driver: DriverView = {
 };
 
 function mockDetail(result: Record<string, unknown> = {}) {
-  useDriver.mockReturnValue({ data: driver, isPending: false, isError: false, ...result });
+  useDriver.mockReturnValue({
+    data: driver,
+    isPending: false,
+    isError: false,
+    refetch: detailRefetch,
+    ...result,
+  });
 }
 
 function renderDetail(driverId = "DRV-1042") {
@@ -64,18 +77,29 @@ describe("DriverDetailView", () => {
     expect(screen.getByRole("link", { name: "Volver a conductores" })).toHaveAttribute("href", "/drivers");
   });
 
-  it("muestra un mensaje de carga mientras el query está pendiente", () => {
+  it("muestra un estado de carga accesible y reintenta con refetch", async () => {
+    const user = userEvent.setup();
     mockDetail({ data: undefined, isPending: true });
     renderDetail();
 
-    expect(screen.getByText("Cargando detalle del conductor…")).toBeInTheDocument();
+    const banner = screen.getByRole("status");
+    expect(banner).toHaveTextContent("Cargando detalle del conductor…");
+    expect(banner).toHaveAttribute("aria-live", "polite");
+    expect(banner).toHaveAttribute("aria-busy", "true");
+    await user.click(within(banner).getByRole("button", { name: "Reintentar" }));
+    expect(detailRefetch).toHaveBeenCalledOnce();
   });
 
-  it("muestra un mensaje de error cuando el query falla", () => {
+  it("muestra un estado de error accesible y reintenta con refetch", async () => {
+    const user = userEvent.setup();
     mockDetail({ data: undefined, isError: true });
     renderDetail();
 
-    expect(screen.getByText("No se pudo cargar el detalle del conductor.")).toBeInTheDocument();
+    const banner = screen.getByRole("alert");
+    expect(banner).toHaveTextContent("No se pudo cargar el detalle del conductor.");
+    expect(banner).toHaveAttribute("aria-live", "assertive");
+    await user.click(within(banner).getByRole("button", { name: "Reintentar" }));
+    expect(detailRefetch).toHaveBeenCalledOnce();
     expect(screen.getByRole("link", { name: "Volver a conductores" })).toHaveAttribute("href", "/drivers");
   });
 });

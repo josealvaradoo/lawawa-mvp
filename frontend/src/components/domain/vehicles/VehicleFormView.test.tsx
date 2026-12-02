@@ -1,6 +1,7 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { HttpError } from "@/lib/http";
 import type { VehicleView } from "@/lib/vehicle/vehicle.type";
 import { VehicleFormView } from "./VehicleFormView";
 
@@ -21,6 +22,18 @@ vi.mock("@/hooks/vehicles/useVehicles", () => ({
 }));
 
 type User = ReturnType<typeof userEvent.setup>;
+
+function apiFailure(body: unknown, status = 400): HttpError {
+  return new HttpError(
+    status,
+    typeof body === "string" ? body : JSON.stringify(body),
+    "http://api.test/vehicles",
+  );
+}
+
+function expectFieldMessage(message: string) {
+  expect(screen.getAllByText(message).length).toBeGreaterThan(0);
+}
 
 const savedVehicle: VehicleView = {
   id: "VEH-1284",
@@ -115,11 +128,11 @@ describe("VehicleFormView", () => {
 
     await user.click(screen.getByRole("button", { name: "Guardar vehículo" }));
 
-    expect(screen.getByText("El nombre es obligatorio.")).toBeInTheDocument();
-    expect(screen.getByText("La marca es obligatoria.")).toBeInTheDocument();
-    expect(screen.getByText("El modelo es obligatorio.")).toBeInTheDocument();
-    expect(screen.getByText("La placa es obligatoria.")).toBeInTheDocument();
-    expect(screen.getByText("El color es obligatorio.")).toBeInTheDocument();
+    expectFieldMessage("El nombre es obligatorio.");
+    expectFieldMessage("La marca es obligatoria.");
+    expectFieldMessage("El modelo es obligatorio.");
+    expectFieldMessage("La placa es obligatoria.");
+    expectFieldMessage("El color es obligatorio.");
     expect(mocks.create).not.toHaveBeenCalled();
     expect(mocks.update).not.toHaveBeenCalled();
     expect(mocks.push).not.toHaveBeenCalled();
@@ -142,6 +155,7 @@ describe("VehicleFormView", () => {
     }));
     expect(mocks.update).not.toHaveBeenCalled();
     await waitFor(() => expect(mocks.push).toHaveBeenCalledWith("/vehicles"));
+    expect(await screen.findByText("Vehículo creado correctamente.")).toBeInTheDocument();
   });
 
   it("cierra el drawer y vuelve al listado sin guardar al crear", async () => {
@@ -155,19 +169,27 @@ describe("VehicleFormView", () => {
     expect(mocks.push).toHaveBeenCalledWith("/vehicles");
   });
 
-  it("muestra un mensaje breve mientras guarda la creación", () => {
+  it("muestra el botón ocupado mientras guarda la creación", () => {
     mockMutations({ createPending: true });
     render(<VehicleFormView />);
 
-    expect(screen.getByRole("status")).toHaveTextContent("Guardando vehículo…");
-    expect(screen.getByRole("button", { name: "Guardar vehículo" })).toBeDisabled();
+    const save = screen.getByRole("button", { name: "Guardar vehículo" });
+    expect(save).toBeDisabled();
+    expect(save).toHaveAttribute("aria-busy", "true");
   });
 
-  it("muestra un mensaje breve cuando falla la creación", () => {
-    mockMutations({ createError: true });
+  it("muestra un banner reintentable cuando el backend no identifica el campo", async () => {
+    const user = userEvent.setup();
+    mocks.create.mockRejectedValueOnce(apiFailure({ statusCode: 500, message: "Database is down" }, 500));
     render(<VehicleFormView />);
+    await fillCreateForm(user);
+    await user.click(screen.getByRole("button", { name: "Guardar vehículo" }));
 
-    expect(screen.getByRole("alert")).toHaveTextContent("No se pudo guardar el vehículo.");
+    const banner = await screen.findByRole("alert");
+    expect(banner).toHaveTextContent("No se pudo guardar el vehículo. Inténtalo de nuevo.");
+    await user.click(within(banner).getByRole("button", { name: "Reintentar" }));
+
+    expect(mocks.create).toHaveBeenCalledTimes(2);
   });
 
   it("siembra el formulario con useVehicle y usa títulos de edición en español", () => {
@@ -192,7 +214,7 @@ describe("VehicleFormView", () => {
     await user.clear(screen.getByLabelText("Nombre"));
     await user.click(screen.getByRole("button", { name: "Guardar cambios" }));
 
-    expect(screen.getByText("El nombre es obligatorio.")).toBeInTheDocument();
+    expectFieldMessage("El nombre es obligatorio.");
     expect(mocks.update).not.toHaveBeenCalled();
     expect(mocks.create).not.toHaveBeenCalled();
     expect(mocks.push).not.toHaveBeenCalled();
@@ -218,6 +240,7 @@ describe("VehicleFormView", () => {
     }));
     expect(mocks.create).not.toHaveBeenCalled();
     await waitFor(() => expect(mocks.push).toHaveBeenCalledWith("/vehicles"));
+    expect(await screen.findByText("Vehículo actualizado correctamente.")).toBeInTheDocument();
   });
 
   it("muestra el estado de carga de la consulta al editar", () => {
@@ -237,18 +260,35 @@ describe("VehicleFormView", () => {
     expect(screen.queryByRole("button", { name: "Guardar cambios" })).not.toBeInTheDocument();
   });
 
-  it("muestra un mensaje breve mientras actualiza", () => {
+  it("muestra el botón ocupado mientras actualiza", () => {
     mockMutations({ updatePending: true });
     render(<VehicleFormView id="VEH-1284" />);
 
-    expect(screen.getByRole("status")).toHaveTextContent("Guardando vehículo…");
-    expect(screen.getByRole("button", { name: "Guardar cambios" })).toBeDisabled();
+    const save = screen.getByRole("button", { name: "Guardar cambios" });
+    expect(save).toBeDisabled();
+    expect(save).toHaveAttribute("aria-busy", "true");
   });
 
-  it("muestra un mensaje breve cuando falla la actualización", () => {
-    mockMutations({ updateError: true });
-    render(<VehicleFormView id="VEH-1284" />);
+  it("traduce los errores de campo del backend y enfoca el control desde el resumen", async () => {
+    const user = userEvent.setup();
+    mocks.create.mockRejectedValueOnce(apiFailure({
+      statusCode: 400,
+      message: [
+        "plate: Required",
+        "maxPassengers: Expected number, received string",
+      ],
+    }));
+    render(<VehicleFormView />);
+    await fillCreateForm(user);
+    await user.click(screen.getByRole("button", { name: "Guardar vehículo" }));
 
-    expect(screen.getByRole("alert")).toHaveTextContent("No se pudo guardar el vehículo.");
+    const link = await screen.findByRole("link", { name: /Placa: La placa es obligatoria/ });
+    expect(link).toHaveAttribute("href", "#plate");
+    expectFieldMessage("La capacidad debe ser un número entero mayor que cero.");
+    await user.click(link);
+
+    expect(screen.getByLabelText("Placa")).toHaveFocus();
+    expect(screen.queryByText("No se pudo guardar el vehículo. Inténtalo de nuevo.")).not.toBeInTheDocument();
+    expect(mocks.push).not.toHaveBeenCalled();
   });
 });

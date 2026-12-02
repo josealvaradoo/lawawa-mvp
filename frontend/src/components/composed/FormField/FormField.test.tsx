@@ -9,4 +9,18 @@ describe("FormField", () => {
     expect(screen.getByText("firstName")).toHaveClass("font-wawa-mono");
     expect(screen.getByText("Nombre de pila")).toBeInTheDocument();
   });
+
+  it("connects an inline error to its control", () => {
+    render(
+      <FormField label="Inicio" schemaKey="startAt" error="La hora de inicio es obligatoria.">
+        <input aria-label="Inicio" />
+      </FormField>,
+    );
+
+    const input = screen.getByLabelText("Inicio");
+    const error = screen.getByRole("alert");
+    expect(error).toHaveTextContent("La hora de inicio es obligatoria.");
+    expect(input).toHaveAttribute("aria-invalid", "true");
+    expect(input).toHaveAttribute("aria-describedby", error.id);
+  });
 });

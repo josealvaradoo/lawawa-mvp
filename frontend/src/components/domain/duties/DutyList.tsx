@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { AppShell } from "@/components/layout/AppShell/AppShell";
 import { PageHeader } from "@/components/composed/PageHeader/PageHeader";
+import { FeedbackBanner } from "@/components/composed/FeedbackBanner/FeedbackBanner";
 import { KpiCard } from "@/components/composed/KpiCard/KpiCard";
 import { EmptyState } from "@/components/composed/EmptyState/EmptyState";
 import { useAllDuties } from "@/hooks/duties/useDuties";
@@ -12,7 +13,7 @@ import { DutyTable } from "./DutyTable";
 import { normalizeSearch } from "./duty-view";
 
 export function DutyList() {
-  const { data: duties = [], isPending, isError } = useAllDuties();
+  const { data: duties = [], isPending, isError, refetch } = useAllDuties();
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<DutyStatusFilter>("all");
 
@@ -39,11 +40,11 @@ export function DutyList() {
           action={<DutyLinkButton href="/duties/new">Nuevo turno</DutyLinkButton>}
         />
 
-        {isPending ? <p className="text-sm text-text-secondary">Cargando turnos…</p> : null}
+        {isPending ? <FeedbackBanner tone="loading">Cargando turnos…</FeedbackBanner> : null}
         {isError ? (
-          <p role="alert" className="rounded-control bg-status-incident-bg px-3 py-2 text-sm text-status-incident-text">
+          <FeedbackBanner tone="error" onRetry={() => void refetch()}>
             No se pudieron cargar los turnos. Inténtalo de nuevo.
-          </p>
+          </FeedbackBanner>
         ) : null}
 
         {ready ? (
@@ -57,7 +58,7 @@ export function DutyList() {
             <DutyListToolbar query={query} onQueryChange={setQuery} status={status} onStatusChange={setStatus} />
 
             {filtered.length > 0 ? (
-              <DutyTable duties={filtered} />
+              <DutyTable duties={filtered} allDuties={duties} />
             ) : (
               <EmptyState
                 title="No hay turnos que coincidan"

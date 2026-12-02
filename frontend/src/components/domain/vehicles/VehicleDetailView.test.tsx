@@ -1,4 +1,5 @@
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { DriverView } from "@/lib/driver/driver.type";
 import type { DutyView } from "@/lib/duty/duty.type";
@@ -14,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   drivers: [] as unknown[],
   routes: [] as unknown[],
   useVehicle: vi.fn(),
+  refetch: vi.fn(),
 }));
 
 vi.mock("@/hooks/vehicles/useVehicles", () => ({ useVehicle: mocks.useVehicle }));
@@ -88,6 +90,7 @@ describe("VehicleDetailView", () => {
       data: mocks.vehicle,
       isPending: mocks.isPending,
       isError: mocks.isError,
+      refetch: mocks.refetch,
     }));
     mocks.vehicle = vehicle;
     mocks.isPending = false;
@@ -95,6 +98,7 @@ describe("VehicleDetailView", () => {
     mocks.duties = [duty];
     mocks.drivers = [driver];
     mocks.routes = [route];
+    mocks.refetch.mockReset();
   });
 
   it("muestra placa, ficha técnica, documentación, turnos vinculados y capacidad", () => {
@@ -116,12 +120,12 @@ describe("VehicleDetailView", () => {
     expect(screen.getByText("18 pasajeros")).toBeInTheDocument();
   });
 
-  it("muestra la vista 3D antes de la tarjeta de capacidad en la columna derecha", () => {
+  it("muestra la vista 3D después de la tarjeta de capacidad en la columna derecha", () => {
     renderDetail("VEH-1284");
 
     const preview = screen.getByRole("heading", { name: "Vista 3D" });
     const capacity = screen.getByRole("heading", { name: "Capacidad" });
-    expect(preview.compareDocumentPosition(capacity) & Node.DOCUMENT_POSITION_FOLLOWING).toBeGreaterThan(0);
+    expect(capacity.compareDocumentPosition(preview) & Node.DOCUMENT_POSITION_FOLLOWING).toBeGreaterThan(0);
     expect(screen.getByRole("img", { name: "Vista 3D del vehículo ABC-1284" })).toBeInTheDocument();
   });
 
@@ -152,6 +156,16 @@ describe("VehicleDetailView", () => {
     renderDetail("VEH-1284");
 
     expect(screen.getByRole("alert")).toHaveTextContent("No se pudo cargar el vehículo.");
+  });
+
+  it("permite reintentar la consulta del detalle cuando falla", async () => {
+    const user = userEvent.setup();
+    mocks.isError = true;
+    renderDetail("VEH-1284");
+
+    await user.click(screen.getByRole("button", { name: "Reintentar" }));
+
+    expect(mocks.refetch).toHaveBeenCalledOnce();
   });
 
   it("presenta el estado del backend sin calcular estados operativos locales", () => {

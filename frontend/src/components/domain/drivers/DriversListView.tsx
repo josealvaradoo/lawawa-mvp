@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { EmptyState } from "@/components/composed/EmptyState/EmptyState";
+import { FeedbackBanner } from "@/components/composed/FeedbackBanner/FeedbackBanner";
 import { KpiCard } from "@/components/composed/KpiCard/KpiCard";
 import { PageHeader } from "@/components/composed/PageHeader/PageHeader";
 import { Avatar } from "@/components/ui/Avatar/Avatar";
@@ -26,10 +27,9 @@ const columns: TableColumn[] = [
 
 const primaryLinkClasses = "inline-flex h-10 items-center justify-center gap-2 rounded-control bg-brand-primary px-4 text-sm font-semibold text-text-on-brand hover:bg-brand-primary-hover";
 const secondaryLinkClasses = "inline-flex h-9 items-center justify-center rounded-control border border-border-subtle bg-surface-card px-3 text-xs font-semibold text-text-primary hover:bg-surface-canvas";
-const noticeClasses = "rounded-card border border-border-subtle bg-surface-card p-5 text-sm text-text-secondary";
 
 export function DriversListView() {
-  const { data: drivers = [], isPending, isError } = useAllDrivers();
+  const { data: drivers = [], isPending, isError, refetch } = useAllDrivers();
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<StatusFilter>("all");
   const activeCount = drivers.filter((driver) => driver.isActive).length;
@@ -55,7 +55,9 @@ export function DriversListView() {
     return (
       <div className="space-y-6">
         {header}
-        <p className={noticeClasses}>Cargando conductores…</p>
+        <FeedbackBanner tone="loading" title="Cargando conductores…" onRetry={() => void refetch()}>
+          Estamos obteniendo el listado de la flota.
+        </FeedbackBanner>
       </div>
     );
   }
@@ -64,7 +66,9 @@ export function DriversListView() {
     return (
       <div className="space-y-6">
         {header}
-        <p className={noticeClasses}>No se pudieron cargar los conductores.</p>
+        <FeedbackBanner tone="error" title="No se pudieron cargar los conductores." onRetry={() => void refetch()}>
+          Revisa la conexión e inténtalo de nuevo.
+        </FeedbackBanner>
       </div>
     );
   }

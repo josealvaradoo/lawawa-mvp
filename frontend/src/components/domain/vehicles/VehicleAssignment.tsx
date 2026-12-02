@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Card } from "@/components/ui/Card/Card";
 import { Hint } from "@/components/ui/Hint/Hint";
+import { FeedbackBanner } from "@/components/composed/FeedbackBanner/FeedbackBanner";
 import { StatusPill } from "@/components/composed/StatusPill/StatusPill";
 import { useAllDrivers } from "@/hooks/drivers/useDrivers";
 import { useAllDuties } from "@/hooks/duties/useDuties";
@@ -35,11 +36,16 @@ export function VehicleAssignment({ vehicleId }: VehicleAssignmentProps) {
   const dutiesQuery = useAllDuties();
   const driversQuery = useAllDrivers();
   const routesQuery = useAllRoutes();
+  const retry = () => {
+    [dutiesQuery, driversQuery, routesQuery]
+      .filter((query) => query.isError)
+      .forEach((query) => { void query.refetch(); });
+  };
 
   if (dutiesQuery.isPending || driversQuery.isPending || routesQuery.isPending) {
     return (
       <Card title="Turnos vinculados">
-        <Hint>Cargando turnos vinculados…</Hint>
+        <FeedbackBanner tone="loading">Cargando turnos vinculados…</FeedbackBanner>
       </Card>
     );
   }
@@ -47,7 +53,9 @@ export function VehicleAssignment({ vehicleId }: VehicleAssignmentProps) {
   if (dutiesQuery.isError || driversQuery.isError || routesQuery.isError) {
     return (
       <Card title="Turnos vinculados">
-        <Hint role="alert">No se pudieron cargar los turnos vinculados.</Hint>
+        <FeedbackBanner tone="error" onRetry={retry}>
+          No se pudieron cargar los turnos vinculados. Inténtalo de nuevo.
+        </FeedbackBanner>
       </Card>
     );
   }

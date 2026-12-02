@@ -2,15 +2,18 @@
 
 import { AppShell } from "@/components/layout/AppShell/AppShell";
 import { PageHeader } from "@/components/composed/PageHeader/PageHeader";
+import { FeedbackBanner } from "@/components/composed/FeedbackBanner/FeedbackBanner";
 import { EmptyState } from "@/components/composed/EmptyState/EmptyState";
 import { StatusPill } from "@/components/composed/StatusPill/StatusPill";
-import { useDuty } from "@/hooks/duties/useDuties";
+import { Badge } from "@/components/ui/Badge/Badge";
+import { useAllDuties, useDuty } from "@/hooks/duties/useDuties";
 import { formatDateTime } from "@/lib/format";
 import { DutyAssignmentCard } from "./DutyAssignmentCard";
 import { DutyComplianceStrip } from "./DutyComplianceStrip";
 import { DutyLinkButton } from "./DutyLinkButton";
 import { DutyServiceTimeline } from "./DutyServiceTimeline";
 import { DutyValidationCard } from "./DutyValidationCard";
+import { dutyConflictInstructions, dutyConflictLabel, findDutyConflicts } from "./duty-conflicts";
 import { dutyStateLabel, dutyStateTone } from "./duty-view";
 
 export interface DutyDetailProps {
@@ -18,10 +21,15 @@ export interface DutyDetailProps {
 }
 
 export function DutyDetail({ id }: DutyDetailProps) {
-  const { data: duty, isPending, isError } = useDuty(id);
+  const { data: duty, isPending, isError, refetch } = useDuty(id);
+  const { data: allDuties = [] } = useAllDuties();
 
   if (isPending) {
-    return <AppShell><p className="p-8 text-sm text-text-secondary">Cargando turno…</p></AppShell>;
+    return (
+      <AppShell>
+        <FeedbackBanner tone="loading">Cargando turno…</FeedbackBanner>
+      </AppShell>
+    );
   }
 
   if (isError) {
@@ -29,9 +37,9 @@ export function DutyDetail({ id }: DutyDetailProps) {
       <AppShell>
         <div className="space-y-6">
           <PageHeader title="Error al cargar el turno" subtitle="No se pudo consultar la información del servicio." />
-          <p role="alert" className="rounded-control bg-status-incident-bg px-3 py-2 text-sm text-status-incident-text">
+          <FeedbackBanner tone="error" onRetry={() => void refetch()}>
             No se pudo cargar el turno. Inténtalo de nuevo.
-          </p>
+          </FeedbackBanner>
           <DutyLinkButton href="/duties" variant="secondary">Volver a turnos</DutyLinkButton>
         </div>
       </AppShell>
@@ -53,6 +61,8 @@ export function DutyDetail({ id }: DutyDetailProps) {
     );
   }
 
+  const conflicts = findDutyConflicts(allDuties, duty);
+
   return (
     <AppShell>
       <div className="space-y-6">
@@ -62,6 +72,20 @@ export function DutyDetail({ id }: DutyDetailProps) {
           action={
             <div className="flex flex-wrap items-center justify-end gap-3">
               <StatusPill label={dutyStateLabel(duty)} tone={dutyStateTone(duty)} />
+              {conflicts.map((conflict) => {
+                const label = dutyConflictLabel(conflict);
+                const instruction = dutyConflictInstructions(conflict);
+                return (
+                  <Badge
+                    key={`${conflict.resource}-${conflict.duty.id}`}
+                    tone="incident"
+                    title={instruction}
+                    aria-label={`${label}. ${instruction}`}
+                  >
+                    {label}
+                  </Badge>
+                );
+              })}
               <DutyLinkButton href={"/duties/" + duty.id + "/edit"}>Editar turno</DutyLinkButton>
               <DutyLinkButton href="/duties" variant="secondary">Volver a turnos</DutyLinkButton>
             </div>

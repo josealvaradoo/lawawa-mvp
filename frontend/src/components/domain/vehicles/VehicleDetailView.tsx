@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { EmptyState } from "@/components/composed/EmptyState/EmptyState";
+import { FeedbackBanner } from "@/components/composed/FeedbackBanner/FeedbackBanner";
 import { PageHeader } from "@/components/composed/PageHeader/PageHeader";
 import { useVehicle } from "@/hooks/vehicles/useVehicles";
 import { PlateBadge } from "./PlateBadge";
@@ -23,21 +24,17 @@ const editLink =
   "inline-flex h-10 items-center justify-center rounded-control bg-brand-primary px-4 text-sm font-semibold text-text-on-brand hover:bg-brand-primary-hover";
 
 export function VehicleDetailView({ id }: VehicleDetailViewProps) {
-  const { data: vehicle, isPending, isError } = useVehicle(id);
+  const { data: vehicle, isPending, isError, refetch } = useVehicle(id);
 
   if (isPending) {
-    return (
-      <p role="status" className="p-8 text-sm text-text-secondary">
-        Cargando vehículo…
-      </p>
-    );
+    return <FeedbackBanner tone="loading">Cargando vehículo…</FeedbackBanner>;
   }
 
   if (isError) {
     return (
-      <p role="alert" className="p-8 text-sm text-status-incident-text">
-        No se pudo cargar el vehículo.
-      </p>
+      <FeedbackBanner tone="error" onRetry={() => void refetch()}>
+        No se pudo cargar el vehículo. Inténtalo de nuevo.
+      </FeedbackBanner>
     );
   }
 

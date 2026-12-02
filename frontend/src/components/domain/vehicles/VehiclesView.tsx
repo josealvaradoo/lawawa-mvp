@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { EmptyState } from "@/components/composed/EmptyState/EmptyState";
+import { FeedbackBanner } from "@/components/composed/FeedbackBanner/FeedbackBanner";
 import { PageHeader } from "@/components/composed/PageHeader/PageHeader";
 import { useAllVehicles } from "@/hooks/vehicles/useVehicles";
 import { VehicleKpiStrip } from "./VehicleKpiStrip";
@@ -18,7 +19,7 @@ const secondaryLink =
   "inline-flex h-10 items-center justify-center rounded-control border border-border-subtle bg-surface-card px-4 text-sm font-semibold text-text-primary hover:bg-surface-canvas";
 
 export function VehiclesView() {
-  const { data: vehicles = [], isPending, isError } = useAllVehicles();
+  const { data: vehicles = [], isPending, isError, refetch } = useAllVehicles();
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<VehicleStatusFilter>("all");
 
@@ -34,11 +35,15 @@ export function VehiclesView() {
   }, [vehicles, query, status]);
 
   if (isPending) {
-    return <p role="status" className="p-8 text-sm text-text-secondary">Cargando vehículos…</p>;
+    return <FeedbackBanner tone="loading">Cargando vehículos…</FeedbackBanner>;
   }
 
   if (isError) {
-    return <p role="alert" className="p-8 text-sm text-status-incident-text">No se pudieron cargar los vehículos.</p>;
+    return (
+      <FeedbackBanner tone="error" onRetry={() => void refetch()}>
+        No se pudieron cargar los vehículos. Inténtalo de nuevo.
+      </FeedbackBanner>
+    );
   }
 
   return (

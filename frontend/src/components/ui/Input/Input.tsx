@@ -16,19 +16,19 @@ export interface InputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 
   hideLabel?: boolean;
 }
 
-export function Input({ id, label, hint, error, mono = false, wrapperClassName, hideLabel = false, className, ...props }: InputProps) {
+export function Input({ id, label, hint, error, mono = false, wrapperClassName, hideLabel = false, className, "aria-describedby": ariaDescribedBy, "aria-invalid": ariaInvalid, ...props }: InputProps) {
   const generatedId = useId();
   const inputId = id ?? generatedId;
   const hintId = hint ? inputId + "-hint" : undefined;
   const errorId = error ? inputId + "-error" : undefined;
-  const describedBy = [hintId, errorId].filter(Boolean).join(" ") || undefined;
+  const describedBy = [ariaDescribedBy, hintId, errorId].filter(Boolean).join(" ") || undefined;
 
   return (
     <div className={cn(styles.field, wrapperClassName)}>
       <Label htmlFor={inputId} className={hideLabel ? "sr-only" : undefined}>{label}</Label>
       <input
         id={inputId}
-        aria-invalid={error ? true : undefined}
+        aria-invalid={error ? true : ariaInvalid}
         aria-describedby={describedBy}
         className={cn(styles.input, "h-10 w-full rounded-control border border-border-subtle bg-surface-card px-3 text-sm text-text-primary placeholder:text-text-muted", mono && "font-wawa-mono tabular-nums", error && styles.invalid, className)}
         {...props}

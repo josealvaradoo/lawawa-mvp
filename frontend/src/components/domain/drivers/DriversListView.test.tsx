@@ -4,7 +4,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { DriverView } from "@/lib/driver/driver.type";
 import { DriversListView } from "./DriversListView";
 
-const { useAllDrivers } = vi.hoisted(() => ({ useAllDrivers: vi.fn() }));
+const {
+  useAllDrivers,
+  listRefetch,
+} = vi.hoisted(() => ({
+  useAllDrivers: vi.fn(),
+  listRefetch: vi.fn(),
+}));
 vi.mock("@/hooks/drivers/useDrivers", () => ({ useAllDrivers }));
 
 const drivers: DriverView[] = [
@@ -17,7 +23,13 @@ const drivers: DriverView[] = [
 ];
 
 function mockList(result: Record<string, unknown> = {}) {
-  useAllDrivers.mockReturnValue({ data: drivers, isPending: false, isError: false, ...result });
+  useAllDrivers.mockReturnValue({
+    data: drivers,
+    isPending: false,
+    isError: false,
+    refetch: listRefetch,
+    ...result,
+  });
 }
 
 function renderListView() {
@@ -80,19 +92,39 @@ describe("DriversListView", () => {
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
   });
 
-  it("muestra un mensaje de carga mientras el query está pendiente", () => {
+  it("distingue el estado vacío de una flota sin conductores", () => {
+    mockList({ data: [] });
+    renderListView();
+
+    expect(screen.getByText("Todavía no hay conductores registrados en la flota.")).toBeInTheDocument();
+    expect(screen.queryByText("No hay conductores que coincidan con la búsqueda.")).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Registrar conductor" })).toHaveAttribute("href", "/drivers/new");
+  });
+
+  it("muestra un estado de carga accesible y reintenta con refetch", async () => {
+    const user = userEvent.setup();
     mockList({ data: undefined, isPending: true });
     renderListView();
 
-    expect(screen.getByText("Cargando conductores…")).toBeInTheDocument();
+    const banner = screen.getByRole("status");
+    expect(banner).toHaveTextContent("Cargando conductores…");
+    expect(banner).toHaveAttribute("aria-live", "polite");
+    expect(banner).toHaveAttribute("aria-busy", "true");
+    await user.click(within(banner).getByRole("button", { name: "Reintentar" }));
+    expect(listRefetch).toHaveBeenCalledOnce();
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
   });
 
-  it("muestra un mensaje de error cuando el query falla", () => {
+  it("muestra un estado de error accesible y reintenta con refetch", async () => {
+    const user = userEvent.setup();
     mockList({ data: undefined, isError: true });
     renderListView();
 
-    expect(screen.getByText("No se pudieron cargar los conductores.")).toBeInTheDocument();
+    const banner = screen.getByRole("alert");
+    expect(banner).toHaveTextContent("No se pudieron cargar los conductores.");
+    expect(banner).toHaveAttribute("aria-live", "assertive");
+    await user.click(within(banner).getByRole("button", { name: "Reintentar" }));
+    expect(listRefetch).toHaveBeenCalledOnce();
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
   });
 });

@@ -2,6 +2,9 @@
 
 import { useState, type FormEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
+import { FeedbackBanner } from "@/components/composed/FeedbackBanner/FeedbackBanner";
+import { FormErrorSummary, type FormErrorItem } from "@/components/composed/FormErrorSummary/FormErrorSummary";
+import { ToastProvider, useToast } from "@/components/providers/ToastProvider";
 import { Button } from "@/components/ui/Button/Button";
 import { Drawer } from "@/components/ui/Drawer/Drawer";
 import { Paragraph } from "@/components/ui/Paragraph/Paragraph";
@@ -16,10 +19,35 @@ import {
   type VehicleFormErrors,
   type VehicleFormState,
 } from "./vehicle-form";
+import {
+  mapVehicleServerError,
+  VEHICLE_FIELD_LABELS,
+  VEHICLE_SAVE_ERROR_MESSAGE,
+  type VehicleServerField,
+} from "./vehicle-error";
 
 export interface VehicleFormViewProps {
   id?: string;
 }
+
+const FORM_FIELD_LABELS: Record<keyof VehicleFormState, string> = {
+  name: "Nombre",
+  brand: "Marca",
+  model: "Modelo",
+  plate: "Placa",
+  maxPassengers: "Capacidad máxima",
+  color: "Color",
+};
+
+const SERVER_FIELD_TO_FORM_FIELD: Partial<Record<VehicleServerField, keyof VehicleFormState>> = {
+  name: "name",
+  brand: "brand",
+  model: "model",
+  plate: "plate",
+  maxPassengers: "maxPassengers",
+  capacity: "maxPassengers",
+  color: "color",
+};
 
 interface VehicleFormPanelProps {
   title: string;
@@ -27,7 +55,6 @@ interface VehicleFormPanelProps {
   saveLabel: string;
   initialValues: VehicleFormState;
   isSaving: boolean;
-  saveError: boolean;
   onSave: (payload: VehiclePayload) => Promise<void>;
   onClose: () => void;
 }
@@ -38,12 +65,13 @@ function VehicleFormPanel({
   saveLabel,
   initialValues,
   isSaving,
-  saveError,
   onSave,
   onClose,
 }: VehicleFormPanelProps) {
   const [values, setValues] = useState<VehicleFormState>(initialValues);
   const [errors, setErrors] = useState<VehicleFormErrors>({});
+  const [bannerMessage, setBannerMessage] = useState<string | null>(null);
+  const [lastPayload, setLastPayload] = useState<VehiclePayload | null>(null);
 
   function updateText(key: VehicleTextField, value: string) {
     setValues((current) => ({ ...current, [key]: value }));
@@ -53,24 +81,56 @@ function VehicleFormPanel({
       delete next[key];
       return next;
     });
+    setBannerMessage(null);
+  }
+
+  function showServerError(error: unknown) {
+    const { fieldErrors, bannerMessage: genericMessage } = mapVehicleServerError(error);
+    const mappedErrors: VehicleFormErrors = {};
+    const unsupportedMessages: string[] = [];
+
+    for (const [field, message] of Object.entries(fieldErrors) as [VehicleServerField, string][]) {
+      const formField = SERVER_FIELD_TO_FORM_FIELD[field];
+      if (formField) {
+        mappedErrors[formField] = message;
+      } else {
+        unsupportedMessages.push(`${VEHICLE_FIELD_LABELS[field]}: ${message}`);
+      }
+    }
+
+    setErrors((current) => ({ ...current, ...mappedErrors }));
+    const messages = [genericMessage, ...unsupportedMessages].filter((message): message is string => Boolean(message));
+    setBannerMessage(messages.length > 0 ? messages.join(" ") : null);
+  }
+
+  async function persist(payload: VehiclePayload) {
+    setLastPayload(payload);
+    try {
+      await onSave(payload);
+    } catch (error) {
+      showServerError(error);
+    }
   }
 
   async function save() {
+    if (isSaving) return;
+
     const nextErrors = validateVehicleForm(values);
     setErrors(nextErrors);
+    setBannerMessage(null);
     if (Object.keys(nextErrors).length > 0) return;
 
-    try {
-      await onSave(toVehiclePayload(values));
-    } catch {
-      // El estado de la mutación muestra el mensaje de error al usuario.
-    }
+    await persist(toVehiclePayload(values));
   }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     void save();
   }
+
+  const summaryErrors: FormErrorItem[] = (Object.keys(FORM_FIELD_LABELS) as (keyof VehicleFormState)[])
+    .filter((field) => Boolean(errors[field]))
+    .map((field) => ({ id: field, label: FORM_FIELD_LABELS[field], message: errors[field]! }));
 
   return (
     <Drawer
@@ -81,19 +141,19 @@ function VehicleFormPanel({
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>Cancelar</Button>
-          <Button onClick={save} disabled={isSaving}>{saveLabel}</Button>
+          <Button busy={isSaving} onClick={() => void save()}>{saveLabel}</Button>
         </>
       }
     >
       <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
         <Paragraph tone="secondary">{subtitle}</Paragraph>
+        <FormErrorSummary errors={summaryErrors} />
+        {bannerMessage ? (
+          <FeedbackBanner tone="error" onRetry={lastPayload ? () => void persist(lastPayload) : undefined}>
+            {bannerMessage}
+          </FeedbackBanner>
+        ) : null}
         <VehicleFormFields values={values} errors={errors} onTextChange={updateText} />
-        {isSaving ? (
-          <p role="status" className="text-sm text-text-secondary">Guardando vehículo…</p>
-        ) : null}
-        {saveError ? (
-          <p role="alert" className="text-sm text-status-incident-text">No se pudo guardar el vehículo.</p>
-        ) : null}
       </form>
     </Drawer>
   );
@@ -123,6 +183,7 @@ function VehicleFormStatusDrawer({
 
 function CreateVehicleForm() {
   const router = useRouter();
+  const toast = useToast();
   const createVehicle = useCreateVehicle();
 
   function close() {
@@ -130,12 +191,9 @@ function CreateVehicleForm() {
   }
 
   async function handleSave(payload: VehiclePayload) {
-    try {
-      await createVehicle.mutateAsync(payload);
-      router.push("/vehicles");
-    } catch {
-      // El estado de la mutación muestra el mensaje de error al usuario.
-    }
+    await createVehicle.mutateAsync(payload);
+    toast.success("Vehículo creado correctamente.");
+    router.push("/vehicles");
   }
 
   return (
@@ -145,7 +203,6 @@ function CreateVehicleForm() {
       saveLabel="Guardar vehículo"
       initialValues={initialVehicleFormState}
       isSaving={createVehicle.isPending}
-      saveError={createVehicle.isError}
       onSave={handleSave}
       onClose={close}
     />
@@ -154,7 +211,8 @@ function CreateVehicleForm() {
 
 function EditVehicleForm({ id }: { id: string }) {
   const router = useRouter();
-  const { data: vehicle, isPending, isError } = useVehicle(id);
+  const toast = useToast();
+  const { data: vehicle, isPending, isError, refetch } = useVehicle(id);
   const updateVehicle = useUpdateVehicle();
 
   function close() {
@@ -162,18 +220,15 @@ function EditVehicleForm({ id }: { id: string }) {
   }
 
   async function handleSave(payload: VehiclePayload) {
-    try {
-      await updateVehicle.mutateAsync({ id, payload });
-      router.push("/vehicles");
-    } catch {
-      // El estado de la mutación muestra el mensaje de error al usuario.
-    }
+    await updateVehicle.mutateAsync({ id, payload });
+    toast.success("Vehículo actualizado correctamente.");
+    router.push("/vehicles");
   }
 
   if (isPending) {
     return (
       <VehicleFormStatusDrawer title="Editar vehículo" onClose={close}>
-        <p role="status" className="text-sm text-text-secondary">Cargando vehículo…</p>
+        <FeedbackBanner tone="loading">Cargando vehículo…</FeedbackBanner>
       </VehicleFormStatusDrawer>
     );
   }
@@ -181,7 +236,9 @@ function EditVehicleForm({ id }: { id: string }) {
   if (isError) {
     return (
       <VehicleFormStatusDrawer title="Editar vehículo" onClose={close}>
-        <p role="alert" className="text-sm text-status-incident-text">No se pudo cargar el vehículo.</p>
+        <FeedbackBanner tone="error" onRetry={() => void refetch()}>
+          {VEHICLE_SAVE_ERROR_MESSAGE.replace("guardar", "cargar")}
+        </FeedbackBanner>
       </VehicleFormStatusDrawer>
     );
   }
@@ -189,7 +246,7 @@ function EditVehicleForm({ id }: { id: string }) {
   if (!vehicle) {
     return (
       <VehicleFormStatusDrawer title="Editar vehículo" onClose={close}>
-        <p role="status" className="text-sm text-text-secondary">Vehículo no encontrado.</p>
+        <FeedbackBanner tone="info">Vehículo no encontrado.</FeedbackBanner>
       </VehicleFormStatusDrawer>
     );
   }
@@ -201,7 +258,6 @@ function EditVehicleForm({ id }: { id: string }) {
       saveLabel="Guardar cambios"
       initialValues={toVehicleFormState(vehicle)}
       isSaving={updateVehicle.isPending}
-      saveError={updateVehicle.isError}
       onSave={handleSave}
       onClose={close}
     />
@@ -209,5 +265,9 @@ function EditVehicleForm({ id }: { id: string }) {
 }
 
 export function VehicleFormView({ id }: VehicleFormViewProps) {
-  return id ? <EditVehicleForm id={id} /> : <CreateVehicleForm />;
+  return (
+    <ToastProvider>
+      {id ? <EditVehicleForm id={id} /> : <CreateVehicleForm />}
+    </ToastProvider>
+  );
 }

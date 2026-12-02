@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Card } from "@/components/ui/Card/Card";
 import { PageHeader } from "@/components/composed/PageHeader/PageHeader";
 import { EmptyState } from "@/components/composed/EmptyState/EmptyState";
+import { FeedbackBanner } from "@/components/composed/FeedbackBanner/FeedbackBanner";
 import { useDriver } from "@/hooks/drivers/useDrivers";
 import { driverFullName } from "@/lib/domain";
 import type { DriverView } from "@/lib/driver/driver.type";
@@ -41,19 +42,28 @@ function PersonalDataCard({ driver }: { driver: DriverView }) {
 }
 
 export function DriverDetailView({ driverId }: DriverDetailViewProps) {
-  const { data: driver, isPending, isError } = useDriver(driverId);
+  const { data: driver, isPending, isError, refetch } = useDriver(driverId);
 
   if (isPending) {
-    return <p className="p-8 text-sm text-text-secondary">Cargando detalle del conductor…</p>;
+    return (
+      <div className="p-8">
+        <FeedbackBanner tone="loading" title="Cargando detalle del conductor…" onRetry={() => void refetch()}>
+          Estamos obteniendo la ficha del conductor.
+        </FeedbackBanner>
+      </div>
+    );
   }
 
   if (isError) {
     return (
       <div className="space-y-6">
         <PageHeader title="Conductor no disponible" subtitle="Revisa la conexión o vuelve al listado." />
+        <FeedbackBanner tone="error" title="No se pudo cargar el detalle del conductor." onRetry={() => void refetch()}>
+          Revisa la conexión e inténtalo de nuevo.
+        </FeedbackBanner>
         <EmptyState
           title="Sin registro"
-          description="No se pudo cargar el detalle del conductor."
+          description="Verifica el identificador del conductor o vuelve al listado."
           action={<Link href="/drivers" className={backLinkClasses}>Volver a conductores</Link>}
         />
       </div>

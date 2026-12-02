@@ -1,5 +1,6 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { DriverView } from "@/lib/driver/driver.type";
 import type { DutyView } from "@/lib/duty/duty.type";
 import type { RouteView } from "@/lib/route/route.type";
@@ -31,19 +32,29 @@ const vehicle: VehicleView = {
   maxPassengers: 18, color: "Blanco", isActive: true,
 };
 
+const mocks = vi.hoisted(() => ({
+  dutiesRefetch: vi.fn(),
+  state: {
+    duties: { data: [] as DutyView[], isPending: false, isError: false, refetch: vi.fn() },
+    drivers: { data: [] as DriverView[], isPending: false, isError: false, refetch: vi.fn() },
+    routes: { data: [] as RouteView[], isPending: false, isError: false, refetch: vi.fn() },
+    vehicles: { data: [] as VehicleView[], isPending: false, isError: false, refetch: vi.fn() },
+  },
+}));
+
 vi.mock("next/navigation", () => ({ usePathname: () => "/" }));
-vi.mock("@/hooks/duties/useDuties", () => ({
-  useAllDuties: () => ({ data: [duty], isPending: false, isError: false }),
-}));
-vi.mock("@/hooks/drivers/useDrivers", () => ({
-  useAllDrivers: () => ({ data: [driver], isPending: false, isError: false }),
-}));
-vi.mock("@/hooks/routes/useRoutes", () => ({
-  useAllRoutes: () => ({ data: [route], isPending: false, isError: false }),
-}));
-vi.mock("@/hooks/vehicles/useVehicles", () => ({
-  useAllVehicles: () => ({ data: [vehicle], isPending: false, isError: false }),
-}));
+vi.mock("@/hooks/duties/useDuties", () => ({ useAllDuties: () => mocks.state.duties }));
+vi.mock("@/hooks/drivers/useDrivers", () => ({ useAllDrivers: () => mocks.state.drivers }));
+vi.mock("@/hooks/routes/useRoutes", () => ({ useAllRoutes: () => mocks.state.routes }));
+vi.mock("@/hooks/vehicles/useVehicles", () => ({ useAllVehicles: () => mocks.state.vehicles }));
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  mocks.state.duties = { data: [duty], isPending: false, isError: false, refetch: mocks.dutiesRefetch };
+  mocks.state.drivers = { data: [driver], isPending: false, isError: false, refetch: vi.fn() };
+  mocks.state.routes = { data: [route], isPending: false, isError: false, refetch: vi.fn() };
+  mocks.state.vehicles = { data: [vehicle], isPending: false, isError: false, refetch: vi.fn() };
+});
 
 describe("OverviewView", () => {
   it("shows only the last 5 characters of the duty id", () => {
@@ -51,5 +62,33 @@ describe("OverviewView", () => {
 
     expect(screen.getByText("39014")).toBeInTheDocument();
     expect(screen.queryByText(dutyId)).not.toBeInTheDocument();
+  });
+
+  it("announces loading and hides the dashboard until data arrives", () => {
+    mocks.state.duties = { data: [], isPending: true, isError: false, refetch: vi.fn() };
+
+    render(<OverviewView />);
+
+    expect(screen.getByRole("status")).toHaveTextContent("Cargando datos del resumen…");
+    expect(screen.queryByText("Turnos registrados")).not.toBeInTheDocument();
+  });
+
+  it("announces fetch failures and retries the failed query", async () => {
+    mocks.state.duties = { data: [], isPending: false, isError: true, refetch: mocks.dutiesRefetch };
+
+    render(<OverviewView />);
+
+    expect(screen.getByRole("alert")).toHaveTextContent("No se pudieron cargar los datos del resumen.");
+    await userEvent.click(screen.getByRole("button", { name: "Reintentar" }));
+    expect(mocks.dutiesRefetch).toHaveBeenCalledOnce();
+  });
+
+  it("offers a creation path when there are no duties", () => {
+    mocks.state.duties = { data: [], isPending: false, isError: false, refetch: vi.fn() };
+
+    render(<OverviewView />);
+
+    expect(screen.getByText("Todavía no hay turnos programados")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Crear primer turno" })).toHaveAttribute("href", "/duties/new");
   });
 });

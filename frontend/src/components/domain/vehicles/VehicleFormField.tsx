@@ -1,6 +1,5 @@
 "use client";
 
-import { useId } from "react";
 import { cn } from "@/lib/cn";
 import { FormField } from "@/components/composed/FormField/FormField";
 import { normalizePlate } from "./vehicle-presentation";
@@ -30,14 +29,11 @@ export function VehicleFormField({
   uppercase = false,
   min,
 }: VehicleFormFieldProps) {
-  const errorId = useId();
-
   return (
-    <FormField label={label} schemaKey={schemaKey} hint={hint}>
+    <FormField label={label} schemaKey={schemaKey} hint={hint} error={error}>
       <input
+        id={schemaKey}
         aria-label={label}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error ? errorId : undefined}
         className={cn(
           "h-10 w-full rounded-control border border-border-subtle bg-surface-card px-3 text-sm text-text-primary placeholder:text-text-muted",
           error && "border-status-incident-text",
@@ -51,7 +47,6 @@ export function VehicleFormField({
         step={type === "number" ? 1 : undefined}
         onChange={(event) => onChange(uppercase ? normalizePlate(event.target.value) : event.target.value)}
       />
-      {error ? <p id={errorId} role="alert" className="text-xs text-status-incident-text">{error}</p> : null}
     </FormField>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
+import Link from "next/link";
 import { Button } from "@/components/ui/Button/Button";
 import { Drawer } from "@/components/ui/Drawer/Drawer";
 import { FormField } from "@/components/composed/FormField/FormField";
@@ -50,6 +51,8 @@ interface CatalogSelectProps<T> {
   optionValue: (item: T) => string;
   optionLabel: (item: T) => string;
   onValueChange: (value: string) => void;
+  emptyMessage: string;
+  emptyAction: { href: string; label: string };
 }
 
 function CatalogSelect<T>({
@@ -64,7 +67,10 @@ function CatalogSelect<T>({
   optionValue,
   optionLabel,
   onValueChange,
+  emptyMessage,
+  emptyAction,
 }: CatalogSelectProps<T>) {
+  const isEmpty = !isPending && !isError && Array.isArray(items) && items.length === 0;
   return (
     <FormField label={label} schemaKey={name}>
       <select
@@ -86,6 +92,12 @@ function CatalogSelect<T>({
       {isPending ? <p role="status" className="text-xs text-text-secondary">{loadingMessage}</p> : null}
       {!isPending && isError ? (
         <p role="alert" className="text-xs text-status-incident-text">{errorMessage}</p>
+      ) : null}
+      {isEmpty ? (
+        <p role="status" className="text-xs text-text-secondary">
+          {emptyMessage}{" "}
+          <Link className="font-semibold text-brand-primary underline" href={emptyAction.href}>{emptyAction.label}</Link>
+        </p>
       ) : null}
     </FormField>
   );
@@ -126,9 +138,17 @@ export function DutyForm({ id, onCancel, onSaved }: DutyFormProps) {
   const hasWindow = Boolean(form.startAt && form.endAt) && Number.isFinite(start) && Number.isFinite(end);
   const invalidRange = hasWindow && end <= start;
   const hasRequired = Boolean(form.routeId && form.vehicleId && form.driverId && form.startAt && form.endAt);
-  const canSave = hasRequired && hasWindow && !invalidRange && !mutation.isPending && !detailPending && !detailError;
+  const emptyCatalog = (data: unknown, isPending: boolean, isError: boolean) => !isPending && !isError && Array.isArray(data) && data.length === 0;
+  const missingCatalogs = [
+    emptyCatalog(routesQuery.data, routesQuery.isPending, routesQuery.isError) ? "rutas activas" : null,
+    emptyCatalog(vehiclesQuery.data, vehiclesQuery.isPending, vehiclesQuery.isError) ? "vehículos activos" : null,
+    emptyCatalog(driversQuery.data, driversQuery.isPending, driversQuery.isError) ? "conductores activos" : null,
+  ].filter(Boolean) as string[];
+  const catalogsReady = missingCatalogs.length === 0;
+  const missingCatalogMessage = catalogsReady ? null : "Crea " + missingCatalogs.join(", ") + " antes de guardar el turno.";
+  const canSave = hasRequired && hasWindow && !invalidRange && catalogsReady && !mutation.isPending && !detailPending && !detailError;
   const mutationStateError = mutation.isError ? dutyOverlapMessage(null) : null;
-  const visibleError = mutationError ?? mutationStateError ?? (invalidRange ? INVALID_RANGE_MESSAGE : null);
+  const visibleError = mutationError ?? mutationStateError ?? missingCatalogMessage ?? (invalidRange ? INVALID_RANGE_MESSAGE : null);
   const saveLabel = mutation.isPending
     ? (isEditing ? "Actualizando…" : "Guardando…")
     : (isEditing ? "Guardar cambios" : "Guardar turno");
@@ -204,6 +224,8 @@ export function DutyForm({ id, onCancel, onSaved }: DutyFormProps) {
             optionValue={(route) => route.id}
             optionLabel={(route) => route.name}
             onValueChange={(value) => update("routeId", value)}
+            emptyMessage="No hay rutas activas."
+            emptyAction={{ href: "/routes/new", label: "Crear ruta" }}
           />
           <CatalogSelect
             label="Vehículo"
@@ -217,6 +239,8 @@ export function DutyForm({ id, onCancel, onSaved }: DutyFormProps) {
             optionValue={(vehicle) => vehicle.id}
             optionLabel={(vehicle) => `${vehicle.name} (${vehicle.plate})`}
             onValueChange={(value) => update("vehicleId", value)}
+            emptyMessage="No hay vehículos activos."
+            emptyAction={{ href: "/vehicles/new", label: "Crear vehículo" }}
           />
           <CatalogSelect
             label="Conductor"
@@ -230,6 +254,8 @@ export function DutyForm({ id, onCancel, onSaved }: DutyFormProps) {
             optionValue={(driver) => driver.id}
             optionLabel={(driver) => `${driver.firstName} ${driver.lastName}`}
             onValueChange={(value) => update("driverId", value)}
+            emptyMessage="No hay conductores activos."
+            emptyAction={{ href: "/drivers/new", label: "Crear conductor" }}
           />
         </div>
 

@@ -28,7 +28,7 @@ export function DutyListToolbar({ query, onQueryChange, status, onStatusChange }
             type="search"
             value={query}
             onChange={(event) => onQueryChange(event.target.value)}
-            placeholder="ID, ruta, conductor o vehículo…"
+            placeholder="Ruta, conductor o vehículo…"
             className="mt-1 h-10 w-full rounded-control border border-border-subtle bg-surface-card px-3 text-sm text-text-primary placeholder:text-text-muted"
           />
         </div>

@@ -12,6 +12,7 @@ import { useAllDrivers } from "@/hooks/drivers/useDrivers";
 import { useAllVehicles } from "@/hooks/vehicles/useVehicles";
 import { useAllRoutes } from "@/hooks/routes/useRoutes";
 import { useAllDuties } from "@/hooks/duties/useDuties";
+import { shortDutyId } from "@/lib/domain";
 import { formatDateTime } from "@/lib/format";
 import styles from "@/components/domain/overview/OverviewView.module.css";
 
@@ -57,7 +58,7 @@ export function OverviewView() {
               const route = routeRows.find((item) => item.id === duty.routeId);
               const driver = driverRows.find((item) => item.id === duty.driverId);
               return {
-                id: duty.id,
+                id: <span className="font-wawa-mono tabular-nums" title={duty.id}>{shortDutyId(duty.id)}</span>,
                 start: formatDateTime(duty.startAt),
                 route: route?.name ?? duty.routeId,
                 driver: driver ? driver.firstName + " " + driver.lastName : duty.driverId,

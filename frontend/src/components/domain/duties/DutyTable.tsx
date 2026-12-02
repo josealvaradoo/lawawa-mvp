@@ -10,7 +10,6 @@ export interface DutyTableProps {
 }
 
 const columns: TableColumn[] = [
-  { key: "id", header: "ID", mono: true },
   { key: "departure", header: "Fecha y salida" },
   { key: "route", header: "Ruta" },
   { key: "driver", header: "Conductor" },
@@ -21,7 +20,6 @@ const columns: TableColumn[] = [
 
 export function DutyTable({ duties }: DutyTableProps) {
   const rows = duties.map((duty) => ({
-    id: duty.id,
     departure: (
       <div>
         <span className="tabular-nums">{formatDate(duty.startAt)}</span>
@@ -30,9 +28,9 @@ export function DutyTable({ duties }: DutyTableProps) {
         </span>
       </div>
     ),
-    route: <span className="font-wawa-mono text-xs">{duty.routeId}</span>,
-    driver: <span className="font-wawa-mono text-xs">{duty.driverId}</span>,
-    vehicle: <span className="font-wawa-mono text-xs">{duty.vehicleId}</span>,
+    route: <span className="text-sm text-text-primary">{duty.routeName}</span>,
+    driver: <span className="text-sm text-text-primary">{duty.driverName}</span>,
+    vehicle: <span className="text-sm text-text-primary">{duty.vehicleName}</span>,
     status: <StatusPill label={dutyStateLabel(duty)} tone={dutyStateTone(duty)} />,
     actions: (
       <Link

@@ -32,14 +32,34 @@ export class DutiesService {
     throw error;
   }
 
-  create(data: CreateDutyDto): Promise<DutyView> {
-    return this.assertReferencesExist(data)
-      .then(() => this.repository.create(data))
-      .catch((error: unknown) => this.mapOverlap(error));
+  private async withNames(duty: DutyView): Promise<DutyView> {
+    const [driver, vehicle, route] = await Promise.all([
+      this.drivers.findById(duty.driverId),
+      this.vehicles.findById(duty.vehicleId),
+      this.routes.findById(duty.routeId),
+    ]);
+
+    return {
+      ...duty,
+      routeName: route?.name ?? '',
+      vehicleName: vehicle?.name ?? '',
+      driverName: driver ? `${driver.firstName} ${driver.lastName}` : '',
+    };
   }
 
-  findAll(): Promise<DutyView[]> {
-    return this.repository.findAll();
+  async create(data: CreateDutyDto): Promise<DutyView> {
+    try {
+      await this.assertReferencesExist(data);
+      const duty = await this.repository.create(data);
+      return await this.withNames(duty);
+    } catch (error) {
+      this.mapOverlap(error);
+    }
+  }
+
+  async findAll(): Promise<DutyView[]> {
+    const duties = await this.repository.findAll();
+    return Promise.all(duties.map((duty) => this.withNames(duty)));
   }
 
   async findOne(id: string): Promise<DutyView> {
@@ -47,7 +67,7 @@ export class DutiesService {
     if (!duty) {
       throw new NotFoundException(`Duty ${id} not found`);
     }
-    return duty;
+    return this.withNames(duty);
   }
 
   async update(id: string, data: UpdateDutyDto): Promise<DutyView> {
@@ -57,7 +77,7 @@ export class DutiesService {
       if (!duty) {
         throw new NotFoundException(`Duty ${id} not found`);
       }
-      return duty;
+      return this.withNames(duty);
     } catch (error) {
       this.mapOverlap(error);
     }

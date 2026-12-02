@@ -21,7 +21,7 @@ export function DutyList() {
     return duties.filter((duty) => {
       const matchesStatus = status === "all" || (status === "active" ? duty.isActive : !duty.isActive);
       const haystack = normalizeSearch(
-        [duty.id, duty.routeId, duty.driverId, duty.vehicleId, duty.startAt, duty.endAt].join(" "),
+        [duty.routeName, duty.driverName, duty.vehicleName, duty.startAt, duty.endAt].join(" "),
       );
       return matchesStatus && haystack.includes(needle);
     });

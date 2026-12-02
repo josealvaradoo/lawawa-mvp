@@ -28,6 +28,7 @@ const vehicles: VehicleView[] = [{
 }];
 const duties: DutyView[] = [{
   id: "d1", routeId: "r1", vehicleId: "v1", driverId: "p1",
+  routeName: "Ruta Norte", vehicleName: "Kangoo 01", driverName: "Carlos Ramírez",
   startAt: "2026-05-23T08:00", endAt: "2026-05-23T09:00", isActive: true,
 }];
 

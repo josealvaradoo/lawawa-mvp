@@ -11,6 +11,9 @@ export interface DutyView {
   routeId: string;
   vehicleId: string;
   driverId: string;
+  routeName: string;
+  vehicleName: string;
+  driverName: string;
   startAt: string;
   endAt: string;
   isActive: boolean;

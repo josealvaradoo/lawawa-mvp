@@ -18,3 +18,7 @@ export function vehicleLabel(vehicle: VehicleView): string {
 export function routePointLabel(index: number, point: RoutePointPayload): string {
   return "Punto " + (index + 1) + " · x " + formatCoordinate(point.x) + ", y " + formatCoordinate(point.y);
 }
+
+export function shortDutyId(id: string): string {
+  return id.slice(-5);
+}

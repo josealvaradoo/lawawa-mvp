@@ -14,17 +14,17 @@ export function DutyAssignmentCard({ duty }: DutyAssignmentCardProps) {
       <div className="space-y-5">
         <div>
           <Hint>Ruta asignada</Hint>
-          <Badge tone="brand" className="mt-1 font-wawa-mono">{duty.routeId}</Badge>
+          <Badge tone="brand" className="mt-1">{duty.routeName}</Badge>
         </div>
 
         <div>
           <Hint>Conductor</Hint>
-          <Paragraph tone="primary" className="mt-1 font-wawa-mono text-xs">{duty.driverId}</Paragraph>
+          <Paragraph tone="primary" className="mt-1 text-sm">{duty.driverName}</Paragraph>
         </div>
 
         <div>
           <Hint>Vehículo asignado</Hint>
-          <Badge tone="brand" className="mt-1 font-wawa-mono">{duty.vehicleId}</Badge>
+          <Badge tone="brand" className="mt-1">{duty.vehicleName}</Badge>
         </div>
       </div>
     </Card>

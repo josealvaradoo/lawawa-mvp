@@ -5,6 +5,7 @@ import { StatusPill } from "@/components/composed/StatusPill/StatusPill";
 import { useAllDrivers } from "@/hooks/drivers/useDrivers";
 import { useAllDuties } from "@/hooks/duties/useDuties";
 import { useAllRoutes } from "@/hooks/routes/useRoutes";
+import { shortDutyId } from "@/lib/domain";
 import { formatDateTime } from "@/lib/format";
 import type { DriverView } from "@/lib/driver/driver.type";
 
@@ -28,10 +29,6 @@ function AssignmentItem({ label, children }: AssignmentItemProps) {
 
 function driverDisplayName(driver: DriverView): string {
   return `${driver.firstName} ${driver.lastName}`;
-}
-
-function shortDutyId(id: string): string {
-  return id.slice(-5);
 }
 
 export function VehicleAssignment({ vehicleId }: VehicleAssignmentProps) {

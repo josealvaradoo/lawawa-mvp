@@ -41,7 +41,7 @@ export function DutyValidationCard({ duty }: DutyValidationCardProps) {
       <div className="mt-6 border-t border-border-subtle pt-4">
         <Heading level={3}>Datos del turno</Heading>
         <Hint className="mt-3">
-          Ruta {duty.routeId} · Conductor {duty.driverId} · Vehículo {duty.vehicleId}
+          Ruta {duty.routeName} · Conductor {duty.driverName} · Vehículo {duty.vehicleName}
         </Hint>
         <Hint className="mt-2">La disponibilidad y los solapamientos se validan en el servidor al guardar.</Hint>
       </div>

@@ -19,6 +19,9 @@ const duty: DutyView = {
   routeId: "507f1f77bcf86cd799439013",
   vehicleId: "507f1f77bcf86cd799439012",
   driverId: "507f1f77bcf86cd799439011",
+  routeName: "Ruta Norte",
+  vehicleName: "Kangoo 01",
+  driverName: "Carlos Ramírez",
   startAt: "2026-05-23T08:00:00.000Z",
   endAt: "2026-05-23T10:00:00.000Z",
   isActive: true,
@@ -41,6 +44,17 @@ describe("DutyDetail", () => {
     expect(mocks.useDuty).toHaveBeenCalledWith(duty.id);
     expect(screen.getByRole("link", { name: "Editar turno" })).toHaveAttribute("href", "/duties/d7/edit");
     expect(screen.getByRole("link", { name: "Volver a turnos" })).toHaveAttribute("href", "/duties");
+  });
+
+  it("muestra nombres de ruta, conductor y vehículo en lugar de identificadores", () => {
+    render(<DutyDetail id={duty.id} />);
+
+    expect(screen.getByText("Ruta Norte")).toBeInTheDocument();
+    expect(screen.getByText("Carlos Ramírez")).toBeInTheDocument();
+    expect(screen.getByText("Kangoo 01")).toBeInTheDocument();
+    expect(screen.queryByText(duty.routeId)).not.toBeInTheDocument();
+    expect(screen.queryByText(duty.driverId)).not.toBeInTheDocument();
+    expect(screen.queryByText(duty.vehicleId)).not.toBeInTheDocument();
   });
 
   it("no muestra la acción de edición cuando el turno no existe", () => {

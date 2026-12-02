@@ -35,6 +35,9 @@ export interface DutyView {
   routeId: string;
   vehicleId: string;
   driverId: string;
+  routeName: string;
+  vehicleName: string;
+  driverName: string;
   startAt: Date;
   endAt: Date;
   isActive: boolean;
@@ -45,6 +48,9 @@ export class DutyResponseDto implements DutyView {
   @ApiProperty() routeId!: string;
   @ApiProperty() vehicleId!: string;
   @ApiProperty() driverId!: string;
+  @ApiProperty() routeName!: string;
+  @ApiProperty() vehicleName!: string;
+  @ApiProperty() driverName!: string;
   @ApiProperty({ type: Date }) startAt!: Date;
   @ApiProperty({ type: Date }) endAt!: Date;
   @ApiProperty() isActive!: boolean;

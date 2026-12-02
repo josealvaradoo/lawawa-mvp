@@ -63,6 +63,9 @@ const created: DutyView = {
   routeId,
   vehicleId,
   driverId,
+  routeName: "Ruta Norte",
+  vehicleName: "Kangoo 01",
+  driverName: "Carlos Ramírez",
   startAt: startAt + ":00.000Z",
   endAt: endAt + ":00.000Z",
   isActive: true,
@@ -129,6 +132,14 @@ describe("DutyForm selectors", () => {
     expect(screen.getByRole("option", { name: "Kangoo (ABC-123)" })).toHaveValue(vehicleId);
     expect(screen.getByRole("option", { name: "Carlos Ramírez" })).toHaveValue(driverId);
     expect(screen.getByLabelText("Ruta")).toHaveValue("");
+  });
+
+  it("explica qué catálogo falta y mantiene Guardar deshabilitado", () => {
+    mocks.useAllRoutes.mockReturnValue(mockQuery([]));
+    renderForm();
+
+    expect(screen.getByText(/No hay rutas activas/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Guardar turno" })).toBeDisabled();
   });
 
   it.each([

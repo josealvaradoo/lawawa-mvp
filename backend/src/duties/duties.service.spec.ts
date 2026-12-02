@@ -44,9 +44,33 @@ describe('DutiesService', () => {
     repository.findById.mockResolvedValue({ id, ...dto, isActive: true });
 
     await expect(service.create(dto)).resolves.toMatchObject({ id });
-    expect(referenced.findById).toHaveBeenCalledTimes(3);
+    expect(referenced.findById).toHaveBeenCalledTimes(6);
     await expect(service.findAll()).resolves.toEqual([]);
     await expect(service.findOne(id)).resolves.toMatchObject({ id });
+  });
+
+  it('enriches the list with route, vehicle and driver names', async () => {
+    const routeRefs = { findById: jest.fn().mockResolvedValue({ name: 'Ruta Norte' }) };
+    const vehicleRefs = { findById: jest.fn().mockResolvedValue({ name: 'Kangoo 01' }) };
+    const driverRefs = { findById: jest.fn().mockResolvedValue({ firstName: 'Carlos', lastName: 'Ramírez' }) };
+    const enrichedService = new DutiesService(
+      repository as unknown as DutiesRepository,
+      driverRefs as unknown as DriversRepository,
+      vehicleRefs as unknown as VehiclesRepository,
+      routeRefs as unknown as RoutesRepository,
+    );
+    repository.findAll.mockResolvedValue([{ id, ...dto, isActive: true }]);
+
+    await expect(enrichedService.findAll()).resolves.toEqual([
+      expect.objectContaining({
+        routeName: 'Ruta Norte',
+        vehicleName: 'Kangoo 01',
+        driverName: 'Carlos Ramírez',
+      }),
+    ]);
+    expect(routeRefs.findById).toHaveBeenCalledWith(dto.routeId);
+    expect(vehicleRefs.findById).toHaveBeenCalledWith(dto.vehicleId);
+    expect(driverRefs.findById).toHaveBeenCalledWith(dto.driverId);
   });
 
   it('rejects a duty that references a missing driver, vehicle or route', async () => {

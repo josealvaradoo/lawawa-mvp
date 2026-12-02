@@ -1,12 +1,16 @@
 import { Module } from '@nestjs/common';
-import { getConnectionToken, getModelToken } from '@nestjs/mongoose';
+import { getConnectionToken } from '@nestjs/mongoose';
 import { getModelForClass } from '@typegoose/typegoose';
 import type { Connection } from 'mongoose';
+import { VEHICLE_MODEL } from './vehicle.model';
 import { Vehicle } from './vehicle.schema';
-
-export const VEHICLE_MODEL = getModelToken(Vehicle.name);
+import { VehiclesController } from './vehicles.controller';
+import { VehiclesRepository } from './vehicles.repository';
+import { VehiclesService } from './vehicles.service';
+import { MongooseVehiclesRepository } from './mongoose-vehicles.repository';
 
 @Module({
+  controllers: [VehiclesController],
   providers: [
     {
       provide: VEHICLE_MODEL,
@@ -14,7 +18,9 @@ export const VEHICLE_MODEL = getModelToken(Vehicle.name);
       useFactory: (connection: Connection) =>
         getModelForClass(Vehicle, { existingConnection: connection }),
     },
+    { provide: VehiclesRepository, useClass: MongooseVehiclesRepository },
+    VehiclesService,
   ],
-  exports: [VEHICLE_MODEL],
+  exports: [VehiclesService, VEHICLE_MODEL],
 })
 export class VehiclesModule {}

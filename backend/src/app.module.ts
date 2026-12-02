@@ -3,6 +3,7 @@ import { MongooseModule } from '@nestjs/mongoose';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { DriversModule } from './drivers/driver.module';
+import { VehiclesModule } from './vehicles/vehicle.module';
 
 @Module({
   imports: [
@@ -13,6 +14,7 @@ import { DriversModule } from './drivers/driver.module';
       }),
     }),
     DriversModule,
+    VehiclesModule,
   ],
   controllers: [AppController],
   providers: [AppService],

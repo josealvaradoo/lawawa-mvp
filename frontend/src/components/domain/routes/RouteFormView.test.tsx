@@ -26,6 +26,18 @@ vi.mock("@/hooks/routes/useRoutes", () => ({
   }),
   useRoute: mocks.useRoute,
 }));
+vi.mock("./MapboxRouteMapLoader", () => ({
+  MapboxRouteMapLoader: ({ label, onPointSelect }: {
+    label: string;
+    onPointSelect?: (point: { x: number; y: number }) => void;
+  }) => (
+    <button
+      aria-label={label}
+      onClick={() => onPointSelect?.({ x: 10.35, y: -68.15 })}
+      type="button"
+    />
+  ),
+}));
 
 const STORAGE_KEY = "wawa.route.draft";
 type Draft = { name?: string; points?: { x: number; y: number }[] };
@@ -50,19 +62,7 @@ const route = {
 };
 
 function placeCenterStop() {
-  const map = screen.getByRole("button", { name: "Área del mapa para colocar una parada" });
-  vi.spyOn(map, "getBoundingClientRect").mockReturnValue({
-    bottom: 200,
-    height: 200,
-    left: 0,
-    right: 400,
-    toJSON: () => ({}),
-    top: 0,
-    width: 400,
-    x: 0,
-    y: 0,
-  });
-  fireEvent.click(map, { clientX: 200, clientY: 100 });
+  fireEvent.click(screen.getByRole("button", { name: "Área del mapa para colocar una parada" }));
   fireEvent.click(screen.getByRole("button", { name: "Añadir punto" }));
 }
 

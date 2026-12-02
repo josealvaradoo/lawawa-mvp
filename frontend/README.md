@@ -13,6 +13,16 @@ npm run lint       # ESLint
 npm run build      # production build
 ```
 
+## Environment
+
+Mapbox views require a public token exported before `npm run dev` or `npm run build`:
+
+```bash
+export NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN=pk.your-public-token
+```
+
+The token is public by design, but it is not stored in this repository. Without it, route maps show Spanish feedback instead of crashing.
+
 ## Routes
 
 - `/` — operational overview

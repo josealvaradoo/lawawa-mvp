@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type KeyboardEvent, type MouseEvent } from "react";
+import { useCallback, useState } from "react";
 import { useRouter } from "next/navigation";
 import { PageHeader } from "@/components/composed/PageHeader/PageHeader";
 import { Button } from "@/components/ui/Button/Button";
@@ -9,41 +9,19 @@ import { Hint } from "@/components/ui/Hint/Hint";
 import { formatCoordinate } from "@/lib/format";
 import type { RoutePayload, RoutePointPayload } from "@/lib/types";
 import { RouteActionLink } from "./RouteActionLink";
+import { MapboxRouteMapLoader } from "./MapboxRouteMapLoader";
 import { readRouteDraft, writeRouteDraft } from "./routeDraft";
-import { pointFromViewport, viewportPosition } from "./routeMapGeometry";
-import styles from "./RouteMap.module.css";
 
-const WIDTH = 700;
-const HEIGHT = 360;
-const VERTICAL_LINES = [100, 200, 300, 400, 500, 600];
-const HORIZONTAL_LINES = [90, 180, 270];
+const MAP_LABEL = "Área del mapa para colocar una parada";
 
 export function AddStopView() {
   const router = useRouter();
   const [point, setPoint] = useState<RoutePointPayload | null>(null);
   const [draft] = useState<RoutePayload>(() => readRouteDraft());
 
-  function placeFromRatio(ratioX: number, ratioY: number) {
-    setPoint(pointFromViewport(ratioX, ratioY));
-  }
-
-  function handleMapClick(event: MouseEvent<HTMLDivElement>) {
-    const rectangle = event.currentTarget.getBoundingClientRect();
-    if (rectangle.width === 0 || rectangle.height === 0) {
-      placeFromRatio(0.5, 0.5);
-      return;
-    }
-    placeFromRatio(
-      (event.clientX - rectangle.left) / rectangle.width,
-      (event.clientY - rectangle.top) / rectangle.height,
-    );
-  }
-
-  function handleMapKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    if (event.key !== "Enter" && event.key !== " ") return;
-    event.preventDefault();
-    placeFromRatio(0.5, 0.5);
-  }
+  const handlePointSelect = useCallback((nextPoint: RoutePointPayload) => {
+    setPoint(nextPoint);
+  }, []);
 
   function handleAddPoint() {
     if (!point) return;
@@ -51,8 +29,6 @@ export function AddStopView() {
     writeRouteDraft({ ...currentDraft, points: [...currentDraft.points, point] });
     router.push("/routes/new");
   }
-
-  const markerPosition = point ? viewportPosition(point, WIDTH, HEIGHT) : null;
 
   return (
     <div className="space-y-6">
@@ -64,47 +40,28 @@ export function AddStopView() {
 
       <Card title="Ubicación de la parada">
         <Hint id="add-stop-help">
-          Haz clic en el mapa para colocar la parada. También puedes usar Enter o Espacio para centrarla.
+          Haz clic en el mapa para colocar la parada. También puedes usar el botón «Colocar parada en el centro del mapa».
         </Hint>
 
-        <div
-          aria-describedby="add-stop-help"
-          aria-label="Área del mapa para colocar una parada"
-          className={`${styles.frame} mt-4 cursor-crosshair focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-border-focus`}
-          onClick={handleMapClick}
-          onKeyDown={handleMapKeyDown}
-          role="button"
-          tabIndex={0}
-        >
-          <svg
-            aria-label={point ? "Parada colocada" : "Mapa sin parada colocada"}
-            className={styles.svg}
-            role="img"
-            viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
-          >
-            <rect className={styles.canvas} height={HEIGHT} width={WIDTH} x="0" y="0" />
-            {VERTICAL_LINES.map((x) => (
-              <line className={styles.grid} key={`v-${x}`} x1={x} x2={x} y1="0" y2={HEIGHT} />
-            ))}
-            {HORIZONTAL_LINES.map((y) => (
-              <line className={styles.grid} key={`h-${y}`} x1="0" x2={WIDTH} y1={y} y2={y} />
-            ))}
-            {markerPosition ? (
-              <g>
-                <circle className={styles.placedMarker} cx={markerPosition.x} cy={markerPosition.y} r="14" />
-                <text
-                  className={styles.placedText}
-                  dominantBaseline="central"
-                  textAnchor="middle"
-                  x={markerPosition.x}
-                  y={markerPosition.y}
-                >
-                  P
-                </text>
-              </g>
-            ) : null}
-          </svg>
+        <div className="mt-4" id="add-stop-help-map">
+          <MapboxRouteMapLoader
+            label={MAP_LABEL}
+            onPointSelect={handlePointSelect}
+            points={draft.points}
+            selectedPoint={point}
+          />
         </div>
+
+        {point ? (
+          <p
+            aria-label="Parada colocada"
+            aria-live="polite"
+            className="mt-3 text-xs text-text-secondary"
+            role="status"
+          >
+            Parada colocada
+          </p>
+        ) : null}
 
         <div
           aria-label="Coordenadas seleccionadas"
@@ -131,7 +88,6 @@ export function AddStopView() {
           <Button disabled={!point} onClick={handleAddPoint}>Añadir punto</Button>
         </div>
       </Card>
-
     </div>
   );
 }

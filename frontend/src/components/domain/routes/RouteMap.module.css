@@ -5,51 +5,32 @@
   overflow: hidden;
 }
 
-.svg {
-  display: block;
-  height: auto;
+.mapCanvas {
+  height: 22rem;
   width: 100%;
 }
 
-.canvas {
-  fill: var(--wawa-surface-canvas);
-}
-
-.grid {
-  stroke: var(--wawa-border-subtle);
-  stroke-width: 1;
-}
-
-.path {
-  fill: none;
-  stroke: var(--wawa-brand-primary);
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 3;
-}
-
-.marker {
-  fill: var(--wawa-surface-card);
-  stroke: var(--wawa-brand-primary);
-  stroke-width: 3;
-}
-
-.markerText {
-  fill: var(--wawa-brand-primary);
+.numberedMarker,
+.selectedMarker {
+  align-items: center;
+  border: 2px solid var(--wawa-surface-card);
+  border-radius: var(--wawa-radius-pill);
+  display: flex;
   font-family: var(--wawa-font-mono);
   font-size: 11px;
   font-weight: 700;
+  height: 26px;
+  justify-content: center;
+  width: 26px;
 }
 
-.placedMarker {
-  fill: var(--wawa-brand-primary);
-  stroke: var(--wawa-surface-card);
-  stroke-width: 3;
+.numberedMarker {
+  background: var(--wawa-brand-primary);
+  color: var(--wawa-text-on-brand);
 }
 
-.placedText {
-  fill: var(--wawa-text-on-brand);
-  font-family: var(--wawa-font-mono);
-  font-size: 12px;
-  font-weight: 700;
+.selectedMarker {
+  background: var(--wawa-brand-dark);
+  color: var(--wawa-text-on-brand);
 }
+

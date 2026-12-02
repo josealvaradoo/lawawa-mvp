@@ -14,6 +14,9 @@ vi.mock("@/hooks/routes/useRoutes", () => ({ useRoute }));
 vi.mock("@/hooks/duties/useDuties", () => ({ useAllDuties }));
 vi.mock("@/hooks/drivers/useDrivers", () => ({ useAllDrivers }));
 vi.mock("@/hooks/vehicles/useVehicles", () => ({ useAllVehicles }));
+vi.mock("./MapboxRouteMapLoader", () => ({
+  MapboxRouteMapLoader: ({ label }: { label: string }) => <div aria-label={label} role="img" />,
+}));
 
 const loaded = <T,>(data: T) => ({ data, isLoading: false, isError: false });
 
@@ -52,6 +55,7 @@ describe("RouteDetailView", () => {
     expect(screen.getByRole("link", { name: "Editar ruta" })).toHaveAttribute("href", "/routes/r1/edit");
     expect(screen.getByText("Elena Torres")).toBeInTheDocument();
     expect(screen.getByText("Renault Kangoo")).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Mapa de la ruta Ruta Norte con 1 parada" })).toBeInTheDocument();
   });
 
   it("shows Spanish feedback while loading, on error and when the route is missing", () => {

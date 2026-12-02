@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import "mapbox-gl/dist/mapbox-gl.css";
 import { QueryProvider } from "@/components/providers/QueryProvider";
 import tokens from "@/styles/tokens.module.css";
 import "./globals.css";

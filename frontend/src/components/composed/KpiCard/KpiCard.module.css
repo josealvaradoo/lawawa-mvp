@@ -1,0 +1,38 @@
+.card {
+  position: relative;
+  padding: 1.25rem;
+}
+
+.accent {
+  border-radius: var(--wawa-radius-pill);
+  bottom: 1.25rem;
+  position: absolute;
+  top: 1.25rem;
+  width: 0.25rem;
+}
+
+.brand { background: var(--wawa-brand-primary); }
+.active { background: var(--wawa-status-active-text); }
+.pending { background: var(--wawa-status-pending-text); }
+.incident { background: var(--wawa-status-incident-text); }
+
+.body {
+  padding-left: 0.75rem;
+}
+
+.label {
+  color: var(--wawa-text-secondary);
+  font-size: 0.6875rem;
+  font-weight: 600;
+}
+
+.valueRow {
+  align-items: baseline;
+  display: flex;
+  justify-content: space-between;
+  margin-top: 0.5rem;
+}
+
+.foot {
+  text-align: right;
+}

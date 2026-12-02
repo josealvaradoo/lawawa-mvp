@@ -1,0 +1,55 @@
+.frame {
+  background: var(--wawa-surface-canvas);
+  border: 1px solid var(--wawa-border-subtle);
+  border-radius: var(--wawa-radius-card);
+  overflow: hidden;
+}
+
+.svg {
+  display: block;
+  height: auto;
+  width: 100%;
+}
+
+.canvas {
+  fill: var(--wawa-surface-canvas);
+}
+
+.grid {
+  stroke: var(--wawa-border-subtle);
+  stroke-width: 1;
+}
+
+.path {
+  fill: none;
+  stroke: var(--wawa-brand-primary);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 3;
+}
+
+.marker {
+  fill: var(--wawa-surface-card);
+  stroke: var(--wawa-brand-primary);
+  stroke-width: 3;
+}
+
+.markerText {
+  fill: var(--wawa-brand-primary);
+  font-family: var(--wawa-font-mono);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.placedMarker {
+  fill: var(--wawa-brand-primary);
+  stroke: var(--wawa-surface-card);
+  stroke-width: 3;
+}
+
+.placedText {
+  fill: var(--wawa-text-on-brand);
+  font-family: var(--wawa-font-mono);
+  font-size: 12px;
+  font-weight: 700;
+}

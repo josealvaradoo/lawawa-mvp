@@ -1,0 +1,14 @@
+.root {
+  align-items: flex-start;
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 1.5rem;
+}
+
+.subtitle {
+  margin-top: 0.25rem;
+}
+
+.action {
+  flex-shrink: 0;
+}

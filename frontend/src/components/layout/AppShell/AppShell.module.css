@@ -1,0 +1,28 @@
+.shell {
+  min-height: 100vh;
+  background: var(--wawa-surface-canvas);
+}
+
+.content {
+  margin-left: 16rem;
+  min-height: 100vh;
+}
+
+.main {
+  padding: 2rem;
+}
+
+.sidebarFallback {
+  background: var(--wawa-brand-dark);
+  height: 100vh;
+  left: 0;
+  position: fixed;
+  top: 0;
+  width: 16rem;
+}
+
+.topbarFallback {
+  background: var(--wawa-surface-card);
+  border-bottom: 1px solid var(--wawa-border-subtle);
+  height: 4rem;
+}

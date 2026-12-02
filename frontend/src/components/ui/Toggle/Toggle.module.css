@@ -1,0 +1,18 @@
+.root {
+  font-family: var(--wawa-font-sans);
+}
+
+.root:focus-visible {
+  outline: 2px solid var(--wawa-border-focus);
+  outline-offset: 2px;
+}
+
+.knob {
+  position: absolute;
+  left: 0.25rem;
+  transition: transform 150ms ease;
+}
+
+.knobOn {
+  transform: translateX(1.25rem);
+}

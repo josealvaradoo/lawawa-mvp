@@ -1,0 +1,11 @@
+.wrapper {
+  font-family: var(--wawa-font-sans);
+}
+
+.row {
+  border-top: 1px solid var(--wawa-border-subtle);
+}
+
+.row:hover {
+  background: var(--wawa-surface-canvas);
+}

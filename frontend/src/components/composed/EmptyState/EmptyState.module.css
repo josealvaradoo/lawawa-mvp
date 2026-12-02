@@ -1,0 +1,12 @@
+.root {
+  border: 1px dashed var(--wawa-border-subtle);
+  border-radius: var(--wawa-radius-card);
+  padding: 3rem;
+  text-align: center;
+}
+
+.action {
+  display: flex;
+  justify-content: center;
+  margin-top: 1rem;
+}

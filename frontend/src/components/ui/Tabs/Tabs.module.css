@@ -1,0 +1,21 @@
+.root {
+  font-family: var(--wawa-font-sans);
+}
+
+.tab {
+  border-bottom: 2px solid transparent;
+  color: var(--wawa-text-secondary);
+  font-size: 0.875rem;
+  font-weight: 600;
+  padding: 0.625rem 1rem;
+}
+
+.tab:focus-visible {
+  outline: 2px solid var(--wawa-border-focus);
+  outline-offset: -2px;
+}
+
+.activeTab {
+  border-bottom-color: var(--wawa-brand-primary);
+  color: var(--wawa-brand-primary);
+}

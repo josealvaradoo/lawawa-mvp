@@ -1,52 +1,5 @@
-import type { RoutePayload, RoutePointPayload } from "@/lib/types";
-
-const STORAGE_KEY = "wawa.route.draft";
+import type { RoutePayload } from "@/lib/types";
 
 export function emptyRouteDraft(): RoutePayload {
   return { name: "", points: [] };
-}
-
-function isRoutePoint(value: unknown): value is RoutePointPayload {
-  if (typeof value !== "object" || value === null) return false;
-  const point = value as Record<string, unknown>;
-  return (
-    typeof point.x === "number" && Number.isFinite(point.x) &&
-    typeof point.y === "number" && Number.isFinite(point.y)
-  );
-}
-
-export function readRouteDraft(): RoutePayload {
-  if (typeof window === "undefined") return emptyRouteDraft();
-
-  try {
-    const raw = window.sessionStorage.getItem(STORAGE_KEY);
-    if (!raw) return emptyRouteDraft();
-    const parsed: unknown = JSON.parse(raw);
-    if (typeof parsed !== "object" || parsed === null) return emptyRouteDraft();
-    const candidate = parsed as Record<string, unknown>;
-    return {
-      name: typeof candidate.name === "string" ? candidate.name : "",
-      points: Array.isArray(candidate.points) ? candidate.points.filter(isRoutePoint) : [],
-    };
-  } catch {
-    return emptyRouteDraft();
-  }
-}
-
-export function writeRouteDraft(draft: RoutePayload): void {
-  if (typeof window === "undefined") return;
-  try {
-    window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(draft));
-  } catch {
-    // Storage may be unavailable in private browsing; the form still works in memory.
-  }
-}
-
-export function clearRouteDraft(): void {
-  if (typeof window === "undefined") return;
-  try {
-    window.sessionStorage.removeItem(STORAGE_KEY);
-  } catch {
-    // Storage may be unavailable; nothing else depends on clearing it.
-  }
 }

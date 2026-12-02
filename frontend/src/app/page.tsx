@@ -1,7 +1,5 @@
+import { OverviewView } from "@/components/domain/overview/OverviewView";
+
 export default function Home() {
-  return (
-    <main>
-      <div>Hello world!</div>
-    </main>
-  );
+  return <OverviewView />;
 }

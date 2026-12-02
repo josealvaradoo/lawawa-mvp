@@ -1,1 +1,49 @@
 @import "tailwindcss";
+@source "../app";
+@source "../components";
+@source "../hooks";
+@source "../lib";
+
+@theme inline {
+  --font-wawa-sans: var(--wawa-font-sans);
+  --font-wawa-mono: var(--wawa-font-mono);
+
+  --color-brand-primary: var(--wawa-brand-primary);
+  --color-brand-primary-hover: var(--wawa-brand-primary-hover);
+  --color-brand-dark: var(--wawa-brand-dark);
+  --color-brand-tint: var(--wawa-brand-tint);
+
+  --color-surface-canvas: var(--wawa-surface-canvas);
+  --color-surface-card: var(--wawa-surface-card);
+  --color-surface-elevated: var(--wawa-surface-elevated);
+  --color-border-subtle: var(--wawa-border-subtle);
+  --color-border-focus: var(--wawa-border-focus);
+
+  --color-text-primary: var(--wawa-text-primary);
+  --color-text-secondary: var(--wawa-text-secondary);
+  --color-text-muted: var(--wawa-text-muted);
+  --color-text-on-brand: var(--wawa-text-on-brand);
+
+  --color-status-active-bg: var(--wawa-status-active-bg);
+  --color-status-active-text: var(--wawa-status-active-text);
+  --color-status-pending-bg: var(--wawa-status-pending-bg);
+  --color-status-pending-text: var(--wawa-status-pending-text);
+  --color-status-incident-bg: var(--wawa-status-incident-bg);
+  --color-status-incident-text: var(--wawa-status-incident-text);
+  --color-status-offline-bg: var(--wawa-status-offline-bg);
+  --color-status-offline-text: var(--wawa-status-offline-text);
+  --color-status-info-bg: var(--wawa-status-info-bg);
+  --color-status-info-text: var(--wawa-status-info-text);
+
+  --color-sidebar-muted: var(--wawa-sidebar-muted);
+  --color-sidebar-surface: var(--wawa-sidebar-surface);
+  --color-sidebar-border: var(--wawa-sidebar-border);
+
+  --radius-control: var(--wawa-radius-control);
+  --radius-card: var(--wawa-radius-card);
+  --radius-drawer: var(--wawa-radius-drawer);
+  --radius-pill: var(--wawa-radius-pill);
+
+  --shadow-card: var(--wawa-shadow-card);
+  --shadow-drawer: var(--wawa-shadow-drawer);
+}

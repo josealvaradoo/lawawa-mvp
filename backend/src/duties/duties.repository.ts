@@ -1,8 +1,10 @@
 import type { CreateDutyDto, DutyView, UpdateDutyDto } from './dto/duty.dto';
 
+export type DutyOverlapResource = 'vehicle' | 'driver';
+
 export class DutyOverlapError extends Error {
-  constructor() {
-    super('Vehicle already has an overlapping duty');
+  constructor(public readonly resource: DutyOverlapResource) {
+    super(`${resource} already has an overlapping duty`);
     this.name = 'DutyOverlapError';
   }
 }

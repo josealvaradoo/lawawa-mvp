@@ -56,7 +56,7 @@ describe('DutiesService', () => {
   });
 
   it('maps an overlap to 409 Conflict', async () => {
-    repository.create.mockRejectedValue(new DutyOverlapError());
+    repository.create.mockRejectedValue(new DutyOverlapError('vehicle'));
     await expect(service.create(dto)).rejects.toBeInstanceOf(ConflictException);
   });
 

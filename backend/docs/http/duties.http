@@ -17,7 +17,8 @@
 
 ### CREATE_DUTY
 # POST /duties — 201 Created / 400 missing reference / 409 overlapping window
-# A vehicle cannot have two active duties whose [startAt, endAt) windows overlap.
+# Neither a vehicle nor a driver can have two active duties whose [startAt, endAt)
+# windows overlap.
 POST {{baseUrl}} HTTP/1.1
 Accept: {{contentType}}
 Content-Type: {{contentType}}

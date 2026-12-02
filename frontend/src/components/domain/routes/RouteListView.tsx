@@ -4,13 +4,15 @@ import { useMemo, useState } from "react";
 import { EmptyState } from "@/components/composed/EmptyState/EmptyState";
 import { KpiCard } from "@/components/composed/KpiCard/KpiCard";
 import { PageHeader } from "@/components/composed/PageHeader/PageHeader";
-import { useAppState } from "@/hooks/useAppState";
+import { useAllDuties } from "@/hooks/duties/useDuties";
+import { useAllRoutes } from "@/hooks/routes/useRoutes";
 import { RouteActionLink } from "./RouteActionLink";
 import { RouteTable } from "./RouteTable";
 import { RouteToolbar } from "./RouteToolbar";
 
 export function RouteListView() {
-  const { routes, duties } = useAppState();
+  const { data: routes = [], isLoading, isError } = useAllRoutes();
+  const { data: duties = [] } = useAllDuties();
   const [query, setQuery] = useState("");
   const [onlyActive, setOnlyActive] = useState(false);
 
@@ -24,6 +26,14 @@ export function RouteListView() {
       return matchesQuery && (!onlyActive || route.isActive);
     });
   }, [routes, query, onlyActive]);
+
+  if (isLoading) {
+    return <p className="p-8 text-sm text-text-secondary" role="status">Cargando rutas…</p>;
+  }
+
+  if (isError) {
+    return <p className="p-8 text-sm text-text-secondary" role="alert">No se pudieron cargar las rutas.</p>;
+  }
 
   const activeCount = routes.filter((route) => route.isActive).length;
   const stopCount = routes.reduce((total, route) => total + route.points.length, 0);

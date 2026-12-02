@@ -5,7 +5,10 @@ import { EmptyState } from "@/components/composed/EmptyState/EmptyState";
 import { PageHeader } from "@/components/composed/PageHeader/PageHeader";
 import { StatusPill } from "@/components/composed/StatusPill/StatusPill";
 import { Card } from "@/components/ui/Card/Card";
-import { useAppState } from "@/hooks/useAppState";
+import { useAllDrivers } from "@/hooks/drivers/useDrivers";
+import { useAllDuties } from "@/hooks/duties/useDuties";
+import { useRoute } from "@/hooks/routes/useRoutes";
+import { useAllVehicles } from "@/hooks/vehicles/useVehicles";
 import { RouteActionLink } from "./RouteActionLink";
 import { RouteDutiesPanel } from "./RouteDutiesPanel";
 import { RouteMap } from "./RouteMap";
@@ -16,9 +19,20 @@ export interface RouteDetailViewProps {
 }
 
 export function RouteDetailView({ routeId }: RouteDetailViewProps) {
-  const { routes, duties, drivers, vehicles } = useAppState();
-  const route = routes.find((item) => item.id === routeId);
+  const routeQuery = useRoute(routeId);
+  const dutiesQuery = useAllDuties();
+  const driversQuery = useAllDrivers();
+  const vehiclesQuery = useAllVehicles();
 
+  if (routeQuery.isLoading || dutiesQuery.isLoading || driversQuery.isLoading || vehiclesQuery.isLoading) {
+    return <p className="p-8 text-sm text-text-secondary" role="status">Cargando ruta…</p>;
+  }
+
+  if (routeQuery.isError || dutiesQuery.isError || driversQuery.isError || vehiclesQuery.isError) {
+    return <p className="p-8 text-sm text-text-secondary" role="alert">No se pudo cargar la ruta.</p>;
+  }
+
+  const route = routeQuery.data;
   if (!route) {
     return (
       <Card>
@@ -31,6 +45,9 @@ export function RouteDetailView({ routeId }: RouteDetailViewProps) {
     );
   }
 
+  const duties = dutiesQuery.data ?? [];
+  const drivers = driversQuery.data ?? [];
+  const vehicles = vehiclesQuery.data ?? [];
   const assignedDuties = duties.filter((duty) => duty.routeId === route.id);
 
   return (
@@ -39,9 +56,14 @@ export function RouteDetailView({ routeId }: RouteDetailViewProps) {
         title={route.name}
         subtitle={`${route.id} · ${route.points.length} paradas en el recorrido`}
         action={
-          <Link href="/routes" className="text-sm font-semibold text-brand-primary hover:underline">
-            Volver al listado
-          </Link>
+          <div className="flex items-center gap-4">
+            <RouteActionLink href={`/routes/${route.id}/edit`} variant="secondary">
+              Editar ruta
+            </RouteActionLink>
+            <Link href="/routes" className="text-sm font-semibold text-brand-primary hover:underline">
+              Volver al listado
+            </Link>
+          </div>
         }
       />
       <StatusPill

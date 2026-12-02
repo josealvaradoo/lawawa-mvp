@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/Button/Button";
 import { Card } from "@/components/ui/Card/Card";
 import { Hint } from "@/components/ui/Hint/Hint";
 import { formatCoordinate } from "@/lib/format";
-import type { CreateRouteInput, RoutePoint } from "@/lib/types";
+import type { RoutePayload, RoutePointPayload } from "@/lib/types";
 import { RouteActionLink } from "./RouteActionLink";
 import { readRouteDraft, writeRouteDraft } from "./routeDraft";
 import { pointFromViewport, viewportPosition } from "./routeMapGeometry";
@@ -20,8 +20,8 @@ const HORIZONTAL_LINES = [90, 180, 270];
 
 export function AddStopView() {
   const router = useRouter();
-  const [point, setPoint] = useState<RoutePoint | null>(null);
-  const [draft] = useState<CreateRouteInput>(() => readRouteDraft());
+  const [point, setPoint] = useState<RoutePointPayload | null>(null);
+  const [draft] = useState<RoutePayload>(() => readRouteDraft());
 
   function placeFromRatio(ratioX: number, ratioY: number) {
     setPoint(pointFromViewport(ratioX, ratioY));

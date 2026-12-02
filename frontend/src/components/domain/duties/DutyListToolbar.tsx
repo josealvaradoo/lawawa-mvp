@@ -1,7 +1,6 @@
 import { Tabs, type TabItem } from "@/components/ui/Tabs/Tabs";
-import type { DutyStatus } from "@/lib/types";
 
-export type DutyStatusFilter = "all" | DutyStatus;
+export type DutyStatusFilter = "all" | "active" | "inactive";
 
 export interface DutyListToolbarProps {
   query: string;
@@ -12,10 +11,8 @@ export interface DutyListToolbarProps {
 
 const statusItems: TabItem[] = [
   { id: "all", label: "Todos", content: null },
-  { id: "scheduled", label: "Programados", content: null },
-  { id: "inTransit", label: "En ruta", content: null },
-  { id: "completed", label: "Completados", content: null },
-  { id: "cancelled", label: "Cancelados", content: null },
+  { id: "active", label: "Activos", content: null },
+  { id: "inactive", label: "Inactivos", content: null },
 ];
 
 export function DutyListToolbar({ query, onQueryChange, status, onStatusChange }: DutyListToolbarProps) {
@@ -31,11 +28,11 @@ export function DutyListToolbar({ query, onQueryChange, status, onStatusChange }
             type="search"
             value={query}
             onChange={(event) => onQueryChange(event.target.value)}
-            placeholder="ID, ruta, conductor o placa…"
+            placeholder="ID, ruta, conductor o vehículo…"
             className="mt-1 h-10 w-full rounded-control border border-border-subtle bg-surface-card px-3 text-sm text-text-primary placeholder:text-text-muted"
           />
         </div>
-        <p className="text-xs text-text-muted">Filtra por estado operativo del turno.</p>
+        <p className="text-xs text-text-muted">Filtra por el estado activo del turno.</p>
       </div>
       <Tabs items={statusItems} value={status} onChange={(next) => onStatusChange(next as DutyStatusFilter)} />
     </div>

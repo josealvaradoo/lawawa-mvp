@@ -1,10 +1,10 @@
 import { Card } from "@/components/ui/Card/Card";
 import { Hint } from "@/components/ui/Hint/Hint";
 import { formatNumber } from "@/lib/format";
-import type { Vehicle } from "@/lib/types";
+import type { VehicleView } from "@/lib/vehicle/vehicle.type";
 
 export interface VehicleCapacityBarProps {
-  vehicle: Vehicle;
+  vehicle: VehicleView;
 }
 
 export function VehicleCapacityBar({ vehicle }: VehicleCapacityBarProps) {

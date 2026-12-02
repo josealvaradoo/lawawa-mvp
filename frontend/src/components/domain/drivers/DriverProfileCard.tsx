@@ -3,15 +3,15 @@ import { Badge } from "@/components/ui/Badge/Badge";
 import { Card } from "@/components/ui/Card/Card";
 import { Paragraph } from "@/components/ui/Paragraph/Paragraph";
 import { driverFullName, driverInitials } from "@/lib/domain";
-import type { Driver } from "@/lib/types";
-import { driverCompliance } from "./driver-view-model";
+import type { DriverView } from "@/lib/driver/driver.type";
+import { driverStatus } from "./driver-view-model";
 
 export interface DriverProfileCardProps {
-  driver: Driver;
+  driver: DriverView;
 }
 
 export function DriverProfileCard({ driver }: DriverProfileCardProps) {
-  const compliance = driverCompliance(driver);
+  const status = driverStatus(driver);
 
   return (
     <Card>
@@ -24,7 +24,7 @@ export function DriverProfileCard({ driver }: DriverProfileCardProps) {
           </div>
         </div>
         <div className="flex flex-col items-start gap-2 sm:items-end">
-          <Badge tone={compliance.tone}>{compliance.label}</Badge>
+          <Badge tone={status.tone}>{status.label}</Badge>
           <span className="font-wawa-mono text-xs tabular-nums text-text-muted">{driver.id}</span>
         </div>
       </div>

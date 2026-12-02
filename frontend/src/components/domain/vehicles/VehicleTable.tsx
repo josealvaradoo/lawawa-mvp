@@ -2,15 +2,14 @@ import Link from "next/link";
 import { Table, type TableColumn } from "@/components/ui/Table/Table";
 import { Avatar } from "@/components/ui/Avatar/Avatar";
 import { Hint } from "@/components/ui/Hint/Hint";
-import { vehicleLabel } from "@/lib/domain";
 import { formatNumber } from "@/lib/format";
-import type { Vehicle } from "@/lib/types";
+import type { VehicleView } from "@/lib/vehicle/vehicle.type";
 import { PlateBadge } from "./PlateBadge";
 import { VehicleStatusPill } from "./VehicleStatusPill";
-import { vehicleInitials, vehicleType } from "./vehicle-presentation";
+import { vehicleInitials, vehicleLabel, vehicleType } from "./vehicle-presentation";
 
 export interface VehicleTableProps {
-  vehicles: Vehicle[];
+  vehicles: VehicleView[];
 }
 
 const columns: TableColumn[] = [

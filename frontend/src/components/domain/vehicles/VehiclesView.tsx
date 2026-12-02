@@ -4,11 +4,11 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { EmptyState } from "@/components/composed/EmptyState/EmptyState";
 import { PageHeader } from "@/components/composed/PageHeader/PageHeader";
-import { useAppState } from "@/hooks/useAppState";
-import { vehicleLabel } from "@/lib/domain";
+import { useAllVehicles } from "@/hooks/vehicles/useVehicles";
 import { VehicleKpiStrip } from "./VehicleKpiStrip";
 import { VehicleTable } from "./VehicleTable";
 import { VehicleToolbar } from "./VehicleToolbar";
+import { vehicleLabel } from "./vehicle-presentation";
 import type { VehicleStatusFilter } from "./vehicle-presentation";
 
 const primaryLink =
@@ -18,7 +18,7 @@ const secondaryLink =
   "inline-flex h-10 items-center justify-center rounded-control border border-border-subtle bg-surface-card px-4 text-sm font-semibold text-text-primary hover:bg-surface-canvas";
 
 export function VehiclesView() {
-  const { vehicles } = useAppState();
+  const { data: vehicles = [], isPending, isError } = useAllVehicles();
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<VehicleStatusFilter>("all");
 
@@ -32,6 +32,14 @@ export function VehiclesView() {
       return matchesStatus && (needle.length === 0 || searchable.includes(needle));
     });
   }, [vehicles, query, status]);
+
+  if (isPending) {
+    return <p role="status" className="p-8 text-sm text-text-secondary">Cargando vehículos…</p>;
+  }
+
+  if (isError) {
+    return <p role="alert" className="p-8 text-sm text-status-incident-text">No se pudieron cargar los vehículos.</p>;
+  }
 
   return (
     <div className="flex flex-col gap-6">

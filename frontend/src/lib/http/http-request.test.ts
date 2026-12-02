@@ -21,6 +21,15 @@ describe("HttpRequest", () => {
     expect(fetcher).toHaveBeenCalledWith("http://api.test/drivers?active=true&page=2", expect.objectContaining({ method: "GET" }));
   });
 
+  it("keeps same-origin API paths relative", async () => {
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(jsonResponse([]));
+    const http = new HttpRequest({ baseUrl: "/api", fetcher });
+
+    await http.request("GET", "drivers", { params: { all: true } });
+
+    expect(fetcher).toHaveBeenCalledWith("/api/drivers?all=true", expect.objectContaining({ method: "GET" }));
+  });
+
   it("serializes POST bodies as JSON", async () => {
     const fetcher = vi.fn<typeof fetch>().mockResolvedValue(jsonResponse({ ok: true }));
     const http = new HttpRequest({ baseUrl: "http://api.test", fetcher });

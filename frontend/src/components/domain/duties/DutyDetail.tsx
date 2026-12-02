@@ -4,22 +4,39 @@ import { AppShell } from "@/components/layout/AppShell/AppShell";
 import { PageHeader } from "@/components/composed/PageHeader/PageHeader";
 import { EmptyState } from "@/components/composed/EmptyState/EmptyState";
 import { StatusPill } from "@/components/composed/StatusPill/StatusPill";
-import { useAppState } from "@/hooks/useAppState";
+import { useDuty } from "@/hooks/duties/useDuties";
 import { formatDateTime } from "@/lib/format";
 import { DutyAssignmentCard } from "./DutyAssignmentCard";
 import { DutyComplianceStrip } from "./DutyComplianceStrip";
 import { DutyLinkButton } from "./DutyLinkButton";
 import { DutyServiceTimeline } from "./DutyServiceTimeline";
 import { DutyValidationCard } from "./DutyValidationCard";
-import { dutyChecks, dutyValidationMessages, describeDuty } from "./duty-view";
+import { dutyStateLabel, dutyStateTone } from "./duty-view";
 
 export interface DutyDetailProps {
   id: string;
 }
 
 export function DutyDetail({ id }: DutyDetailProps) {
-  const { drivers, vehicles, routes, duties } = useAppState();
-  const duty = duties.find((item) => item.id === id);
+  const { data: duty, isPending, isError } = useDuty(id);
+
+  if (isPending) {
+    return <AppShell><p className="p-8 text-sm text-text-secondary">Cargando turno…</p></AppShell>;
+  }
+
+  if (isError) {
+    return (
+      <AppShell>
+        <div className="space-y-6">
+          <PageHeader title="Error al cargar el turno" subtitle="No se pudo consultar la información del servicio." />
+          <p role="alert" className="rounded-control bg-status-incident-bg px-3 py-2 text-sm text-status-incident-text">
+            No se pudo cargar el turno. Inténtalo de nuevo.
+          </p>
+          <DutyLinkButton href="/duties" variant="secondary">Volver a turnos</DutyLinkButton>
+        </div>
+      </AppShell>
+    );
+  }
 
   if (!duty) {
     return (
@@ -36,30 +53,27 @@ export function DutyDetail({ id }: DutyDetailProps) {
     );
   }
 
-  const view = describeDuty(duty, { drivers, vehicles, routes });
-  const checks = dutyChecks(duty, duties, view);
-  const messages = dutyValidationMessages(checks);
-
   return (
     <AppShell>
       <div className="space-y-6">
         <PageHeader
           title={"Turno " + duty.id}
-          subtitle={"Servicio del " + formatDateTime(duty.startAt) + " · " + view.routeName}
+          subtitle={"Ventana del " + formatDateTime(duty.startAt) + " al " + formatDateTime(duty.endAt)}
           action={
             <div className="flex flex-wrap items-center justify-end gap-3">
-              <StatusPill label={view.statusLabel} tone={view.statusTone} />
+              <StatusPill label={dutyStateLabel(duty)} tone={dutyStateTone(duty)} />
+              <DutyLinkButton href={"/duties/" + duty.id + "/edit"}>Editar turno</DutyLinkButton>
               <DutyLinkButton href="/duties" variant="secondary">Volver a turnos</DutyLinkButton>
             </div>
           }
         />
         <div className="grid gap-6 lg:grid-cols-5">
-          <div className="lg:col-span-3"><DutyServiceTimeline duty={duty} view={view} /></div>
-          <div className="lg:col-span-2"><DutyAssignmentCard duty={duty} view={view} /></div>
+          <div className="lg:col-span-3"><DutyServiceTimeline duty={duty} /></div>
+          <div className="lg:col-span-2"><DutyAssignmentCard duty={duty} /></div>
         </div>
         <div className="grid gap-6 lg:grid-cols-2">
-          <DutyValidationCard duty={duty} view={view} checks={checks} messages={messages} />
-          <DutyComplianceStrip checks={checks} />
+          <DutyValidationCard duty={duty} />
+          <DutyComplianceStrip duty={duty} />
         </div>
       </div>
     </AppShell>

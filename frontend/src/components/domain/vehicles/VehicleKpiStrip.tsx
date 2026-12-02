@@ -1,9 +1,9 @@
 import { KpiCard } from "@/components/composed/KpiCard/KpiCard";
 import { formatNumber } from "@/lib/format";
-import type { Vehicle } from "@/lib/types";
+import type { VehicleView } from "@/lib/vehicle/vehicle.type";
 
 export interface VehicleKpiStripProps {
-  vehicles: Vehicle[];
+  vehicles: VehicleView[];
 }
 
 export function VehicleKpiStrip({ vehicles }: VehicleKpiStripProps) {

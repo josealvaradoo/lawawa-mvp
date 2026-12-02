@@ -2,14 +2,14 @@ import { EmptyState } from "@/components/composed/EmptyState/EmptyState";
 import { StatusPill } from "@/components/composed/StatusPill/StatusPill";
 import { Card } from "@/components/ui/Card/Card";
 import { Table, type TableColumn } from "@/components/ui/Table/Table";
-import { driverFullName, dutyStatus, dutyStatusLabel, dutyStatusTone, vehicleLabel } from "@/lib/domain";
+import { driverFullName, vehicleLabel } from "@/lib/domain";
 import { formatDateTime, formatTime } from "@/lib/format";
-import type { Driver, Duty, Vehicle } from "@/lib/types";
+import type { DriverView, DutyView, VehicleView } from "@/lib/types";
 
 export interface RouteDutiesPanelProps {
-  duties: Duty[];
-  drivers: Driver[];
-  vehicles: Vehicle[];
+  duties: DutyView[];
+  drivers: DriverView[];
+  vehicles: VehicleView[];
 }
 
 const columns: TableColumn[] = [
@@ -43,10 +43,7 @@ export function RouteDutiesPanel({ duties, drivers, vehicles }: RouteDutiesPanel
       driver: driver ? driverFullName(driver) : "Conductor no disponible",
       vehicle: vehicle ? vehicleLabel(vehicle) : "Vehículo no disponible",
       status: (
-        <StatusPill
-          label={dutyStatusLabel(dutyStatus(duty))}
-          tone={dutyStatusTone(dutyStatus(duty))}
-        />
+        <StatusPill label={duty.isActive ? "Activo" : "Inactivo"} tone={duty.isActive ? "active" : "offline"} />
       ),
     };
   });

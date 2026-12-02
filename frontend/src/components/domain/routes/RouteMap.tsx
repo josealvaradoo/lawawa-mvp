@@ -1,12 +1,12 @@
 import { Card } from "@/components/ui/Card/Card";
 import { Hint } from "@/components/ui/Hint/Hint";
 import { routePointLabel } from "@/lib/domain";
-import type { RoutePoint } from "@/lib/types";
+import type { RoutePointPayload } from "@/lib/types";
 import { toSvgPathPoints } from "./routeMapGeometry";
 import styles from "./RouteMap.module.css";
 
 export interface RouteMapProps {
-  points: RoutePoint[];
+  points: RoutePointPayload[];
   routeName: string;
 }
 

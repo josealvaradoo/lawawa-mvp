@@ -1,12 +1,11 @@
 import type { ReactNode } from "react";
 import { Card } from "@/components/ui/Card/Card";
-import { vehicleLabel } from "@/lib/domain";
-import type { Vehicle } from "@/lib/types";
+import type { VehicleView } from "@/lib/vehicle/vehicle.type";
 import { VehicleStatusPill } from "./VehicleStatusPill";
-import { vehicleType } from "./vehicle-presentation";
+import { vehicleLabel, vehicleType } from "./vehicle-presentation";
 
 export interface VehicleTechnicalSheetProps {
-  vehicle: Vehicle;
+  vehicle: VehicleView;
 }
 
 interface SheetItemProps {

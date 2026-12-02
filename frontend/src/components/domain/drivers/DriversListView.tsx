@@ -10,9 +10,9 @@ import { Badge } from "@/components/ui/Badge/Badge";
 import { Input } from "@/components/ui/Input/Input";
 import { Label } from "@/components/ui/Label/Label";
 import { Table, type TableColumn } from "@/components/ui/Table/Table";
-import { useAppState } from "@/hooks/useAppState";
-import { driverFullName, driverInitials, vehicleLabel } from "@/lib/domain";
-import { driverCompliance, findDriverAssignment, matchesDriverSearch } from "./driver-view-model";
+import { useAllDrivers } from "@/hooks/drivers/useDrivers";
+import { driverFullName, driverInitials } from "@/lib/domain";
+import { driverStatus, matchesDriverSearch } from "./driver-view-model";
 
 type StatusFilter = "all" | "active" | "inactive";
 
@@ -20,31 +20,57 @@ const columns: TableColumn[] = [
   { key: "driver", header: "Conductor" },
   { key: "identification", header: "Cédula / licencia" },
   { key: "phone", header: "Teléfono", mono: true },
-  { key: "vehicle", header: "Vehículo asignado", mono: true },
   { key: "status", header: "Estado" },
   { key: "actions", header: "Acciones", align: "right" },
 ];
 
 const primaryLinkClasses = "inline-flex h-10 items-center justify-center gap-2 rounded-control bg-brand-primary px-4 text-sm font-semibold text-text-on-brand hover:bg-brand-primary-hover";
 const secondaryLinkClasses = "inline-flex h-9 items-center justify-center rounded-control border border-border-subtle bg-surface-card px-3 text-xs font-semibold text-text-primary hover:bg-surface-canvas";
+const noticeClasses = "rounded-card border border-border-subtle bg-surface-card p-5 text-sm text-text-secondary";
 
 export function DriversListView() {
-  const { drivers, duties, vehicles, routes } = useAppState();
+  const { data: drivers = [], isPending, isError } = useAllDrivers();
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<StatusFilter>("all");
-
   const activeCount = drivers.filter((driver) => driver.isActive).length;
-  const assignedCount = drivers.filter((driver) => findDriverAssignment(driver.id, duties, vehicles, routes) !== null).length;
-
   const filteredDrivers = useMemo(() => drivers.filter((driver) => {
     const matchesText = matchesDriverSearch(driver, query);
     const matchesStatus = filter === "all" || (filter === "active" ? driver.isActive : !driver.isActive);
     return matchesText && matchesStatus;
   }), [drivers, query, filter]);
 
+  const header = (
+    <PageHeader
+      title="Conductores"
+      subtitle="Gestiona la documentación, el estado y la asignación de vehículos de la flota."
+      action={
+        <Link href="/drivers/new" className={primaryLinkClasses}>
+          <span aria-hidden="true">+</span> Nuevo conductor
+        </Link>
+      }
+    />
+  );
+
+  if (isPending) {
+    return (
+      <div className="space-y-6">
+        {header}
+        <p className={noticeClasses}>Cargando conductores…</p>
+      </div>
+    );
+  }
+
+  if (isError) {
+    return (
+      <div className="space-y-6">
+        {header}
+        <p className={noticeClasses}>No se pudieron cargar los conductores.</p>
+      </div>
+    );
+  }
+
   const rows = filteredDrivers.map((driver) => {
-    const compliance = driverCompliance(driver);
-    const assignment = findDriverAssignment(driver.id, duties, vehicles, routes);
+    const status = driverStatus(driver);
 
     return {
       driver: (
@@ -58,15 +84,7 @@ export function DriversListView() {
       ),
       identification: <span className="font-wawa-mono tabular-nums text-text-secondary">{driver.dni}</span>,
       phone: <span className="tabular-nums">{driver.phoneNumber}</span>,
-      vehicle: assignment ? (
-        <div>
-          <span className="font-wawa-mono font-medium tabular-nums text-text-primary">{assignment.vehicle.plate}</span>
-          <p className="text-xs text-text-muted">{vehicleLabel(assignment.vehicle)}</p>
-        </div>
-      ) : (
-        <span className="text-text-muted">Sin asignar</span>
-      ),
-      status: <Badge tone={compliance.tone}>{compliance.label}</Badge>,
+      status: <Badge tone={status.tone}>{status.label}</Badge>,
       actions: (
         <Link href={"/drivers/" + driver.id} className={secondaryLinkClasses} aria-label={"Ver detalle de " + driverFullName(driver)}>
           Ver detalle
@@ -77,21 +95,12 @@ export function DriversListView() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="Conductores"
-        subtitle="Gestiona la documentación, el estado y la asignación de vehículos de la flota."
-        action={
-          <Link href="/drivers/new" className={primaryLinkClasses}>
-            <span aria-hidden="true">+</span> Nuevo conductor
-          </Link>
-        }
-      />
+      {header}
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         <KpiCard label="Total de conductores" value={drivers.length} foot="Registro completo" />
         <KpiCard label="Conductores activos" value={activeCount} tone="active" foot="Disponibles para turnos" />
         <KpiCard label="Conductores inactivos" value={drivers.length - activeCount} tone="incident" foot="Requieren revisión" />
-        <KpiCard label="Con vehículo asignado" value={assignedCount} tone="brand" foot="Asignación vigente" />
       </div>
 
       <div className="flex flex-col gap-4 rounded-card border border-border-subtle bg-surface-card p-5 shadow-card md:flex-row md:items-end md:justify-between">

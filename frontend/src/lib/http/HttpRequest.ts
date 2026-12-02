@@ -26,18 +26,21 @@ export class HttpRequest {
   protected readonly fetcher: typeof fetch;
 
   constructor(options: HttpRequestOptions = {}) {
-    const configured = options.baseUrl ?? process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:3000/api";
+    const configured = options.baseUrl ?? process.env.NEXT_PUBLIC_API_BASE_URL ?? "/api";
     this.baseUrl = configured.replace(/\/+$/, "");
     const fetcher = options.fetcher ?? globalThis.fetch;
     this.fetcher = (input: RequestInfo | URL, init?: RequestInit) => fetcher(input, init);
   }
 
   protected buildUrl(path: string, params?: HttpRequestCallOptions["params"]): string {
-    const url = new URL(this.baseUrl + "/" + path.replace(/^\/+/, ""));
+    const raw = this.baseUrl + "/" + path.replace(/^\/+/, "");
+    const isRelative = !/^https?:\/\//.test(raw);
+    const origin = typeof window === "undefined" ? "http://localhost" : window.location.origin;
+    const url = new URL(raw, isRelative ? origin : undefined);
     Object.entries(params ?? {}).forEach(([key, value]) => {
       if (value !== undefined && value !== null) url.searchParams.set(key, String(value));
     });
-    return url.toString();
+    return isRelative ? url.pathname + url.search : url.toString();
   }
 
   async request<T>(method: HttpMethod, path: string, options: HttpRequestCallOptions = {}): Promise<T> {

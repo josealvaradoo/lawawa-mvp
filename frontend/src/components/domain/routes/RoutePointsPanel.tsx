@@ -1,10 +1,10 @@
 import { Card } from "@/components/ui/Card/Card";
 import { Hint } from "@/components/ui/Hint/Hint";
 import { routePointLabel } from "@/lib/domain";
-import type { RoutePoint } from "@/lib/types";
+import type { RoutePointPayload } from "@/lib/types";
 
 export interface RoutePointsPanelProps {
-  points: RoutePoint[];
+  points: RoutePointPayload[];
 }
 
 function pointRole(index: number, total: number): string {

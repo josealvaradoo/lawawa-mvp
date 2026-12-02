@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { AppStateProvider } from "@/components/providers/AppStateProvider";
+import { QueryProvider } from "@/components/providers/QueryProvider";
 import tokens from "@/styles/tokens.module.css";
 import "./globals.css";
 
@@ -12,7 +12,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html lang="es">
       <body className={`${tokens.themeRoot} bg-surface-canvas font-wawa-sans text-text-primary antialiased`}>
-        <AppStateProvider>{children}</AppStateProvider>
+        <QueryProvider>{children}</QueryProvider>
       </body>
     </html>
   );

@@ -1,5 +1,5 @@
-import type { CreateVehicleInput } from "@/lib/types";
 import { normalizePlate } from "./vehicle-presentation";
+import type { VehiclePayload, VehicleView } from "@/lib/vehicle/vehicle.type";
 
 export interface VehicleFormState {
   name: string;
@@ -8,7 +8,6 @@ export interface VehicleFormState {
   plate: string;
   maxPassengers: string;
   color: string;
-  isActive: boolean;
 }
 
 export type VehicleFormErrors = Partial<Record<keyof VehicleFormState, string>>;
@@ -20,7 +19,6 @@ export const initialVehicleFormState: VehicleFormState = {
   plate: "",
   maxPassengers: "1",
   color: "",
-  isActive: true,
 };
 
 export function validateVehicleForm(values: VehicleFormState): VehicleFormErrors {
@@ -40,7 +38,18 @@ export function validateVehicleForm(values: VehicleFormState): VehicleFormErrors
   return errors;
 }
 
-export function toCreateVehicleInput(values: VehicleFormState): CreateVehicleInput {
+export function toVehicleFormState(vehicle: VehicleView): VehicleFormState {
+  return {
+    name: vehicle.name,
+    brand: vehicle.brand,
+    model: vehicle.model,
+    plate: vehicle.plate,
+    maxPassengers: String(vehicle.maxPassengers),
+    color: vehicle.color,
+  };
+}
+
+export function toVehiclePayload(values: VehicleFormState): VehiclePayload {
   return {
     name: values.name.trim(),
     brand: values.brand.trim(),
@@ -48,6 +57,5 @@ export function toCreateVehicleInput(values: VehicleFormState): CreateVehicleInp
     plate: normalizePlate(values.plate),
     maxPassengers: Number(values.maxPassengers),
     color: values.color.trim(),
-    isActive: values.isActive,
   };
 }

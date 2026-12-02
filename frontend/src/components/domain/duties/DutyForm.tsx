@@ -1,142 +1,236 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/Button/Button";
 import { Drawer } from "@/components/ui/Drawer/Drawer";
 import { FormField } from "@/components/composed/FormField/FormField";
 import { Paragraph } from "@/components/ui/Paragraph/Paragraph";
-import { Toggle } from "@/components/ui/Toggle/Toggle";
-import { useAppState } from "@/hooks/useAppState";
-import { driverFullName, vehicleLabel } from "@/lib/domain";
-import type { CreateDutyInput, Duty } from "@/lib/types";
-import { hasOverlappingDuty, VEHICLE_OVERLAP_MESSAGE } from "./duty-overlap";
+import { useCreateDuty, useDuty, useUpdateDuty } from "@/hooks/duties/useDuties";
+import { useAllDrivers } from "@/hooks/drivers/useDrivers";
+import { useAllRoutes } from "@/hooks/routes/useRoutes";
+import { useAllVehicles } from "@/hooks/vehicles/useVehicles";
+import type { DutyPayload, DutyView } from "@/lib/duty/duty.type";
+import { dutyOverlapMessage } from "./duty-overlap";
 
 export interface DutyFormProps {
+  id?: string;
   onCancel: () => void;
-  onSaved?: (duty: Duty) => void;
+  onSaved?: (duty: DutyView) => void;
 }
 
 const controlClass =
-  "mt-1 h-10 w-full rounded-control border border-border-subtle bg-surface-card px-3 text-sm text-text-primary";
+  "mt-1 h-10 w-full rounded-control border border-border-subtle bg-surface-card px-3 text-sm text-text-primary disabled:opacity-60";
 
-export function DutyForm({ onCancel, onSaved }: DutyFormProps) {
-  const { drivers, vehicles, routes, duties, addDuty } = useAppState();
-  const [form, setForm] = useState<CreateDutyInput>(() => ({
-    routeId: routes[0]?.id ?? "",
-    vehicleId: vehicles[0]?.id ?? "",
-    driverId: drivers[0]?.id ?? "",
-    startAt: "",
-    endAt: "",
-    isActive: true,
-  }));
-  const [savedDutyId, setSavedDutyId] = useState<string | null>(null);
+const emptyDuty: DutyPayload = { routeId: "", vehicleId: "", driverId: "", startAt: "", endAt: "" };
+const INVALID_RANGE_MESSAGE = "La hora de fin debe ser posterior a la hora de inicio.";
+const DETAIL_LOADING_MESSAGE = "Cargando turno para editar…";
+const DETAIL_ERROR_MESSAGE = "No se pudo cargar el turno para editar.";
+
+function toDateTimeLocal(value: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+
+  const pad = (part: number) => String(part).padStart(2, "0");
+  return [
+    date.getFullYear(),
+    pad(date.getMonth() + 1),
+    pad(date.getDate()),
+  ].join("-") + "T" + pad(date.getHours()) + ":" + pad(date.getMinutes());
+}
+
+interface CatalogSelectProps<T> {
+  label: string;
+  name: keyof DutyPayload;
+  items: T[] | undefined;
+  isPending: boolean;
+  isError: boolean;
+  loadingMessage: string;
+  errorMessage: string;
+  value: string;
+  optionValue: (item: T) => string;
+  optionLabel: (item: T) => string;
+  onValueChange: (value: string) => void;
+}
+
+function CatalogSelect<T>({
+  label,
+  name,
+  items,
+  isPending,
+  isError,
+  loadingMessage,
+  errorMessage,
+  value,
+  optionValue,
+  optionLabel,
+  onValueChange,
+}: CatalogSelectProps<T>) {
+  return (
+    <FormField label={label} schemaKey={name}>
+      <select
+        id={name}
+        name={name}
+        aria-label={label}
+        required
+        disabled={isPending || isError}
+        className={controlClass}
+        value={value}
+        onChange={(event) => onValueChange(event.target.value)}
+      >
+        <option value="">Selecciona una opción</option>
+        {(items ?? []).map((item) => {
+          const id = optionValue(item);
+          return <option key={id} value={id}>{optionLabel(item)}</option>;
+        })}
+      </select>
+      {isPending ? <p role="status" className="text-xs text-text-secondary">{loadingMessage}</p> : null}
+      {!isPending && isError ? (
+        <p role="alert" className="text-xs text-status-incident-text">{errorMessage}</p>
+      ) : null}
+    </FormField>
+  );
+}
+
+export function DutyForm({ id, onCancel, onSaved }: DutyFormProps) {
+  const isEditing = Boolean(id);
+  const routesQuery = useAllRoutes();
+  const vehiclesQuery = useAllVehicles();
+  const driversQuery = useAllDrivers();
+  const dutyQuery = useDuty(id ?? "");
+  const createDuty = useCreateDuty();
+  const updateDuty = useUpdateDuty();
+  const mutation = isEditing ? updateDuty : createDuty;
+  const [form, setForm] = useState<DutyPayload>(emptyDuty);
+  const [mutationError, setMutationError] = useState<string | null>(null);
+
+  const detailPending = isEditing && dutyQuery.isPending;
+  const detailError = isEditing && dutyQuery.isError;
+
+  useEffect(() => {
+    if (!id || !dutyQuery.data) return;
+    const duty = dutyQuery.data;
+    const timer = window.setTimeout(() => {
+      setForm({
+        routeId: duty.routeId,
+        vehicleId: duty.vehicleId,
+        driverId: duty.driverId,
+        startAt: toDateTimeLocal(duty.startAt),
+        endAt: toDateTimeLocal(duty.endAt),
+      });
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [id, dutyQuery.data]);
 
   const start = Date.parse(form.startAt);
   const end = Date.parse(form.endAt);
   const hasWindow = Boolean(form.startAt && form.endAt) && Number.isFinite(start) && Number.isFinite(end);
   const invalidRange = hasWindow && end <= start;
-  const overlap = hasOverlappingDuty(duties, form.vehicleId, form.startAt, form.endAt, savedDutyId ?? undefined);
   const hasRequired = Boolean(form.routeId && form.vehicleId && form.driverId && form.startAt && form.endAt);
-  const canSave = hasRequired && hasWindow && !invalidRange && !overlap;
+  const canSave = hasRequired && hasWindow && !invalidRange && !mutation.isPending && !detailPending && !detailError;
+  const mutationStateError = mutation.isError ? dutyOverlapMessage(null) : null;
+  const visibleError = mutationError ?? mutationStateError ?? (invalidRange ? INVALID_RANGE_MESSAGE : null);
+  const saveLabel = mutation.isPending
+    ? (isEditing ? "Actualizando…" : "Guardando…")
+    : (isEditing ? "Guardar cambios" : "Guardar turno");
 
-  function update<K extends keyof CreateDutyInput>(key: K, value: CreateDutyInput[K]) {
-    setSavedDutyId(null);
+  function update<K extends keyof DutyPayload>(key: K, value: DutyPayload[K]) {
+    setMutationError(null);
     setForm((current) => ({ ...current, [key]: value }));
   }
 
-  function save(event?: FormEvent<HTMLFormElement>) {
+  async function save(event?: FormEvent<HTMLFormElement>) {
     event?.preventDefault();
     if (!canSave) return;
-    const duty = addDuty(form);
-    setSavedDutyId(duty.id);
-    onSaved?.(duty);
+
+    setMutationError(null);
+    try {
+      const duty = id
+        ? await updateDuty.mutateAsync({ id, payload: form })
+        : await createDuty.mutateAsync(form);
+      onSaved?.(duty);
+    } catch (error) {
+      setMutationError(dutyOverlapMessage(error));
+    }
   }
 
   return (
     <Drawer
       open
-      title="Nuevo turno"
+      title={isEditing ? "Editar turno" : "Nuevo turno"}
       onClose={onCancel}
       footer={
         <div className="flex justify-end gap-3">
           <Button variant="secondary" onClick={onCancel}>Cancelar</Button>
-          <Button type="button" onClick={() => save()}>Guardar turno</Button>
+          <Button type="button" onClick={() => void save()} disabled={!canSave}>
+            {saveLabel}
+          </Button>
         </div>
       }
     >
-      <form className="space-y-5" onSubmit={save}>
-        <Paragraph>Asigna una ruta, un vehículo y un conductor a una ventana horaria concreta.</Paragraph>
+      <form className="space-y-5" onSubmit={(event) => void save(event)}>
+        <Paragraph>
+          {isEditing
+            ? "Actualiza la ruta, el vehículo y el conductor asignados a este turno."
+            : "Asigna una ruta, un vehículo y un conductor a una ventana horaria concreta."}
+        </Paragraph>
+        <Paragraph tone="muted">La disponibilidad y los solapamientos se validan en el servidor al guardar.</Paragraph>
 
-        {overlap ? <p role="alert" className="rounded-control bg-status-incident-bg px-3 py-2 text-sm text-status-incident-text">{VEHICLE_OVERLAP_MESSAGE}</p> : null}
-        {invalidRange ? <p role="alert" className="rounded-control bg-status-incident-bg px-3 py-2 text-sm text-status-incident-text">La hora de fin debe ser posterior a la hora de inicio.</p> : null}
+        {detailPending ? (
+          <p role="status" className="rounded-control bg-surface-canvas px-3 py-2 text-sm text-text-secondary">
+            {DETAIL_LOADING_MESSAGE}
+          </p>
+        ) : null}
+        {detailError ? (
+          <p role="alert" className="rounded-control bg-status-incident-bg px-3 py-2 text-sm text-status-incident-text">
+            {DETAIL_ERROR_MESSAGE}
+          </p>
+        ) : null}
+        {visibleError ? (
+          <p role="alert" className="rounded-control bg-status-incident-bg px-3 py-2 text-sm text-status-incident-text">
+            {visibleError}
+          </p>
+        ) : null}
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <FormField label="Ruta" schemaKey="routeId" hint="Ruta que atenderá el turno.">
-            <select
-              id="routeId"
-              name="routeId"
-              aria-label="Ruta"
-              required
-              className={controlClass}
-              value={form.routeId}
-              onChange={(event) => update("routeId", event.target.value)}
-            >
-              <option value="">Selecciona una ruta</option>
-              {routes.map((route) => (
-                <option key={route.id} value={route.id}>
-                  {route.name}{route.isActive ? "" : " (inactiva)"}
-                </option>
-              ))}
-            </select>
-          </FormField>
-
-          <FormField label="Vehículo" schemaKey="vehicleId" hint="Se valida que no tenga otro turno solapado.">
-            <select
-              id="vehicleId"
-              name="vehicleId"
-              aria-label="Vehículo"
-              required
-              className={controlClass}
-              value={form.vehicleId}
-              onChange={(event) => update("vehicleId", event.target.value)}
-            >
-              <option value="">Selecciona un vehículo</option>
-              {vehicles.map((vehicle) => (
-                <option key={vehicle.id} value={vehicle.id}>
-                  {vehicleLabel(vehicle)} · {vehicle.plate}{vehicle.isActive ? "" : " (inactivo)"}
-                </option>
-              ))}
-            </select>
-          </FormField>
-
-          <FormField label="Conductor" schemaKey="driverId" hint="Conductor responsable del servicio.">
-            <select
-              id="driverId"
-              name="driverId"
-              aria-label="Conductor"
-              required
-              className={controlClass}
-              value={form.driverId}
-              onChange={(event) => update("driverId", event.target.value)}
-            >
-              <option value="">Selecciona un conductor</option>
-              {drivers.map((driver) => (
-                <option key={driver.id} value={driver.id}>
-                  {driverFullName(driver)} · {driver.dni}{driver.isActive ? "" : " (inactivo)"}
-                </option>
-              ))}
-            </select>
-          </FormField>
-
-          <FormField label="Activo" schemaKey="isActive" hint="Los turnos inactivos no bloquean la agenda.">
-            <div className="mt-2">
-              <Toggle
-                label="Activo"
-                checked={form.isActive}
-                onChange={(next) => update("isActive", next)}
-              />
-            </div>
-          </FormField>
+          <CatalogSelect
+            label="Ruta"
+            name="routeId"
+            items={routesQuery.data}
+            isPending={routesQuery.isPending}
+            isError={routesQuery.isError}
+            loadingMessage="Cargando rutas…"
+            errorMessage="No se pudieron cargar las rutas."
+            value={form.routeId}
+            optionValue={(route) => route.id}
+            optionLabel={(route) => route.name}
+            onValueChange={(value) => update("routeId", value)}
+          />
+          <CatalogSelect
+            label="Vehículo"
+            name="vehicleId"
+            items={vehiclesQuery.data}
+            isPending={vehiclesQuery.isPending}
+            isError={vehiclesQuery.isError}
+            loadingMessage="Cargando vehículos…"
+            errorMessage="No se pudieron cargar los vehículos."
+            value={form.vehicleId}
+            optionValue={(vehicle) => vehicle.id}
+            optionLabel={(vehicle) => `${vehicle.name} (${vehicle.plate})`}
+            onValueChange={(value) => update("vehicleId", value)}
+          />
+          <CatalogSelect
+            label="Conductor"
+            name="driverId"
+            items={driversQuery.data}
+            isPending={driversQuery.isPending}
+            isError={driversQuery.isError}
+            loadingMessage="Cargando conductores…"
+            errorMessage="No se pudieron cargar los conductores."
+            value={form.driverId}
+            optionValue={(driver) => driver.id}
+            optionLabel={(driver) => `${driver.firstName} ${driver.lastName}`}
+            onValueChange={(value) => update("driverId", value)}
+          />
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">

@@ -1,4 +1,4 @@
-import type { RoutePoint } from "@/lib/types";
+import type { RoutePointPayload } from "@/lib/types";
 
 export interface MapViewport {
   minLatitude: number;
@@ -27,7 +27,7 @@ function roundToThree(value: number): number {
   return Math.round(value * 1000) / 1000;
 }
 
-export function pointFromViewport(ratioX: number, ratioY: number): RoutePoint {
+export function pointFromViewport(ratioX: number, ratioY: number): RoutePointPayload {
   const horizontal = clamp(ratioX, 0, 1);
   const vertical = clamp(ratioY, 0, 1);
   const latitude =
@@ -40,7 +40,7 @@ export function pointFromViewport(ratioX: number, ratioY: number): RoutePoint {
   return { x: roundToThree(latitude), y: roundToThree(longitude) };
 }
 
-export function viewportPosition(point: RoutePoint, width: number, height: number): CanvasPoint {
+export function viewportPosition(point: RoutePointPayload, width: number, height: number): CanvasPoint {
   const latitudeSpan = ROUTE_MAP_VIEWPORT.maxLatitude - ROUTE_MAP_VIEWPORT.minLatitude;
   const longitudeSpan = ROUTE_MAP_VIEWPORT.maxLongitude - ROUTE_MAP_VIEWPORT.minLongitude;
   return {
@@ -50,7 +50,7 @@ export function viewportPosition(point: RoutePoint, width: number, height: numbe
 }
 
 export function toSvgPathPoints(
-  points: RoutePoint[],
+  points: RoutePointPayload[],
   width: number,
   height: number,
   padding = 32,

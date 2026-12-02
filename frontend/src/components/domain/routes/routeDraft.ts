@@ -1,12 +1,12 @@
-import type { CreateRouteInput, RoutePoint } from "@/lib/types";
+import type { RoutePayload, RoutePointPayload } from "@/lib/types";
 
 const STORAGE_KEY = "wawa.route.draft";
 
-export function emptyRouteDraft(): CreateRouteInput {
-  return { name: "", points: [], isActive: true };
+export function emptyRouteDraft(): RoutePayload {
+  return { name: "", points: [] };
 }
 
-function isRoutePoint(value: unknown): value is RoutePoint {
+function isRoutePoint(value: unknown): value is RoutePointPayload {
   if (typeof value !== "object" || value === null) return false;
   const point = value as Record<string, unknown>;
   return (
@@ -15,7 +15,7 @@ function isRoutePoint(value: unknown): value is RoutePoint {
   );
 }
 
-export function readRouteDraft(): CreateRouteInput {
+export function readRouteDraft(): RoutePayload {
   if (typeof window === "undefined") return emptyRouteDraft();
 
   try {
@@ -27,14 +27,13 @@ export function readRouteDraft(): CreateRouteInput {
     return {
       name: typeof candidate.name === "string" ? candidate.name : "",
       points: Array.isArray(candidate.points) ? candidate.points.filter(isRoutePoint) : [],
-      isActive: typeof candidate.isActive === "boolean" ? candidate.isActive : true,
     };
   } catch {
     return emptyRouteDraft();
   }
 }
 
-export function writeRouteDraft(draft: CreateRouteInput): void {
+export function writeRouteDraft(draft: RoutePayload): void {
   if (typeof window === "undefined") return;
   try {
     window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(draft));

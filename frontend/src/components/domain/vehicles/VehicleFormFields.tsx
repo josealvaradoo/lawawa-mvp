@@ -1,20 +1,17 @@
 "use client";
 
-import { FormField } from "@/components/composed/FormField/FormField";
-import { Toggle } from "@/components/ui/Toggle/Toggle";
 import { VehicleFormField } from "./VehicleFormField";
 import type { VehicleFormErrors, VehicleFormState } from "./vehicle-form";
 
-export type VehicleTextField = Exclude<keyof VehicleFormState, "isActive">;
+export type VehicleTextField = keyof VehicleFormState;
 
 export interface VehicleFormFieldsProps {
   values: VehicleFormState;
   errors: VehicleFormErrors;
   onTextChange: (key: VehicleTextField, value: string) => void;
-  onActiveChange: (next: boolean) => void;
 }
 
-export function VehicleFormFields({ values, errors, onTextChange, onActiveChange }: VehicleFormFieldsProps) {
+export function VehicleFormFields({ values, errors, onTextChange }: VehicleFormFieldsProps) {
   return (
     <div className="grid gap-4 sm:grid-cols-2">
       <VehicleFormField
@@ -64,14 +61,6 @@ export function VehicleFormFields({ values, errors, onTextChange, onActiveChange
         error={errors.color}
         onChange={(value) => onTextChange("color", value)}
       />
-      <div className="sm:col-span-2">
-        <FormField label="Estado operativo" schemaKey="isActive">
-          <div className="flex items-center justify-between gap-4 rounded-control border border-border-subtle px-3 py-2">
-            <span className="text-sm text-text-secondary">{values.isActive ? "Activo" : "Inactivo"}</span>
-            <Toggle label="Activo" checked={values.isActive} onChange={onActiveChange} />
-          </div>
-        </FormField>
-      </div>
     </div>
   );
 }

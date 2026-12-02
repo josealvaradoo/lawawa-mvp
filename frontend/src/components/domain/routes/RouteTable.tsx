@@ -3,10 +3,10 @@ import type { ReactNode } from "react";
 import { StatusPill } from "@/components/composed/StatusPill/StatusPill";
 import { Table, type TableColumn } from "@/components/ui/Table/Table";
 import { formatNumber } from "@/lib/format";
-import type { Route } from "@/lib/types";
+import type { RouteView } from "@/lib/types";
 
 export interface RouteTableProps {
-  routes: Route[];
+  routes: RouteView[];
 }
 
 const columns: TableColumn[] = [

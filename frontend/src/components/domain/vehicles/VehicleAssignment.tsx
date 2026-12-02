@@ -2,15 +2,14 @@ import type { ReactNode } from "react";
 import { Card } from "@/components/ui/Card/Card";
 import { Hint } from "@/components/ui/Hint/Hint";
 import { StatusPill } from "@/components/composed/StatusPill/StatusPill";
-import { driverFullName, dutyStatus, dutyStatusLabel, dutyStatusTone } from "@/lib/domain";
+import { useAllDrivers } from "@/hooks/drivers/useDrivers";
+import { useAllDuties } from "@/hooks/duties/useDuties";
+import { useAllRoutes } from "@/hooks/routes/useRoutes";
 import { formatDateTime } from "@/lib/format";
-import type { Driver, Duty, Route } from "@/lib/types";
+import type { DriverView } from "@/lib/driver/driver.type";
 
 export interface VehicleAssignmentProps {
   vehicleId: string;
-  duties: Duty[];
-  drivers: Driver[];
-  routes: Route[];
 }
 
 interface AssignmentItemProps {
@@ -27,36 +26,73 @@ function AssignmentItem({ label, children }: AssignmentItemProps) {
   );
 }
 
-export function VehicleAssignment({ vehicleId, duties, drivers, routes }: VehicleAssignmentProps) {
-  const assignment = duties.find((duty) => duty.vehicleId === vehicleId && duty.isActive);
+function driverDisplayName(driver: DriverView): string {
+  return `${driver.firstName} ${driver.lastName}`;
+}
 
-  if (!assignment) {
+export function VehicleAssignment({ vehicleId }: VehicleAssignmentProps) {
+  const dutiesQuery = useAllDuties();
+  const driversQuery = useAllDrivers();
+  const routesQuery = useAllRoutes();
+
+  if (dutiesQuery.isPending || driversQuery.isPending || routesQuery.isPending) {
     return (
-      <Card title="Asignación actual">
-        <Hint>Este vehículo no tiene una asignación activa en este momento.</Hint>
+      <Card title="Turnos vinculados">
+        <Hint>Cargando turnos vinculados…</Hint>
       </Card>
     );
   }
 
-  const route = routes.find((item) => item.id === assignment.routeId);
-  const driver = drivers.find((item) => item.id === assignment.driverId);
-  const status = dutyStatus(assignment);
+  if (dutiesQuery.isError || driversQuery.isError || routesQuery.isError) {
+    return (
+      <Card title="Turnos vinculados">
+        <Hint role="alert">No se pudieron cargar los turnos vinculados.</Hint>
+      </Card>
+    );
+  }
+
+  const duties = dutiesQuery.data ?? [];
+  const drivers = driversQuery.data ?? [];
+  const routes = routesQuery.data ?? [];
+  const linkedDuties = duties.filter((duty) => duty.vehicleId === vehicleId);
+
+  if (linkedDuties.length === 0) {
+    return (
+      <Card title="Turnos vinculados">
+        <Hint>Este vehículo no tiene turnos vinculados en el registro de turnos.</Hint>
+      </Card>
+    );
+  }
 
   return (
-    <Card title="Asignación actual">
-      <dl className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <AssignmentItem label="Turno">{assignment.id}</AssignmentItem>
-        <AssignmentItem label="Ruta">{route?.name ?? "Ruta no disponible"}</AssignmentItem>
-        <AssignmentItem label="Conductor">{driver ? driverFullName(driver) : "Conductor no disponible"}</AssignmentItem>
-        <AssignmentItem label="Ventana">
-          <span className="tabular-nums">
-            {formatDateTime(assignment.startAt)} — {formatDateTime(assignment.endAt)}
-          </span>
-        </AssignmentItem>
-        <AssignmentItem label="Estado del turno">
-          <StatusPill label={dutyStatusLabel(status)} tone={dutyStatusTone(status)} />
-        </AssignmentItem>
-      </dl>
+    <Card title="Turnos vinculados">
+      <div className="flex flex-col gap-4">
+        {linkedDuties.map((duty) => {
+          const route = routes.find((item) => item.id === duty.routeId);
+          const driver = drivers.find((item) => item.id === duty.driverId);
+
+          return (
+            <div key={duty.id} className="rounded-card border border-border-subtle p-4">
+              <dl className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                <AssignmentItem label="Turno">{duty.id}</AssignmentItem>
+                <AssignmentItem label="Ruta">{route?.name ?? "Ruta no disponible"}</AssignmentItem>
+                <AssignmentItem label="Conductor">{driver ? driverDisplayName(driver) : "Conductor no disponible"}</AssignmentItem>
+                <AssignmentItem label="Ventana">
+                  <span className="tabular-nums">
+                    {formatDateTime(duty.startAt)} — {formatDateTime(duty.endAt)}
+                  </span>
+                </AssignmentItem>
+                <AssignmentItem label="Estado del turno">
+                  <StatusPill
+                    label={duty.isActive ? "Activo" : "Inactivo"}
+                    tone={duty.isActive ? "active" : "offline"}
+                  />
+                </AssignmentItem>
+              </dl>
+            </div>
+          );
+        })}
+      </div>
     </Card>
   );
 }

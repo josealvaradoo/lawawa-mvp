@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { EmptyState } from "@/components/composed/EmptyState/EmptyState";
 import { PageHeader } from "@/components/composed/PageHeader/PageHeader";
-import { useAppState } from "@/hooks/useAppState";
+import { useVehicle } from "@/hooks/vehicles/useVehicles";
 import { PlateBadge } from "./PlateBadge";
 import { VehicleAssignment } from "./VehicleAssignment";
 import { VehicleCapacityBar } from "./VehicleCapacityBar";
@@ -18,9 +18,19 @@ export interface VehicleDetailViewProps {
 const backLink =
   "inline-flex h-10 items-center justify-center rounded-control border border-border-subtle bg-surface-card px-4 text-sm font-semibold text-text-primary hover:bg-surface-canvas";
 
+const editLink =
+  "inline-flex h-10 items-center justify-center rounded-control bg-brand-primary px-4 text-sm font-semibold text-text-on-brand hover:bg-brand-primary-hover";
+
 export function VehicleDetailView({ id }: VehicleDetailViewProps) {
-  const { vehicles, duties, drivers, routes } = useAppState();
-  const vehicle = vehicles.find((item) => item.id === id);
+  const { data: vehicle, isPending, isError } = useVehicle(id);
+
+  if (isPending) {
+    return <p role="status" className="p-8 text-sm text-text-secondary">Cargando vehículo…</p>;
+  }
+
+  if (isError) {
+    return <p role="alert" className="p-8 text-sm text-status-incident-text">No se pudo cargar el vehículo.</p>;
+  }
 
   if (!vehicle) {
     return (
@@ -42,9 +52,14 @@ export function VehicleDetailView({ id }: VehicleDetailViewProps) {
         title={vehicle.name}
         subtitle="Detalle operativo del vehículo registrado."
         action={
-          <Link href="/vehicles" className={backLink}>
-            Volver a vehículos
-          </Link>
+          <div className="flex items-center gap-3">
+            <Link href={`/vehicles/${vehicle.id}/edit`} className={editLink}>
+              Editar vehículo
+            </Link>
+            <Link href="/vehicles" className={backLink}>
+              Volver a vehículos
+            </Link>
+          </div>
         }
       />
       <div className="flex items-center gap-3">
@@ -60,7 +75,7 @@ export function VehicleDetailView({ id }: VehicleDetailViewProps) {
           <VehicleDocumentation vehicle={vehicle} />
         </div>
       </div>
-      <VehicleAssignment vehicleId={vehicle.id} duties={duties} drivers={drivers} routes={routes} />
+      <VehicleAssignment vehicleId={vehicle.id} />
     </div>
   );
 }

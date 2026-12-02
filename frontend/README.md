@@ -21,7 +21,7 @@ Mapbox views require a public token exported before `npm run dev` or `npm run bu
 export NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN=pk.your-public-token
 ```
 
-The token is public by design, but it is not stored in this repository. Without it, route maps show Spanish feedback instead of crashing.
+The token is public by design, but it is not stored in this repository. Without it, route maps show Spanish feedback instead of crashing. The route detail view also uses Mapbox Directions to draw the road-following path through the stops in their saved order; if the request fails it falls back to the straight line.
 
 ## Routes
 

@@ -22,6 +22,7 @@ import {
 export interface MapboxRouteMapProps {
   points: RoutePointPayload[];
   label: string;
+  routeGeometry?: [number, number][] | null;
   selectedPoint?: RoutePointPayload | null;
   onPointSelect?: (point: RoutePointPayload) => void;
 }
@@ -41,19 +42,25 @@ function markerElement(text: string, className: string): HTMLDivElement {
 export default function MapboxRouteMap({
   points,
   label,
+  routeGeometry = null,
   selectedPoint = null,
   onPointSelect,
 }: MapboxRouteMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<MapboxMap | null>(null);
   const markersRef = useRef<Marker[]>([]);
-  const [ready, setReady] = useState(false);
+  const drawRef = useRef<() => void>(() => {});
+  const onPointSelectRef = useRef(onPointSelect);
   const [hasError, setHasError] = useState(false);
+
+  useEffect(() => {
+    onPointSelectRef.current = onPointSelect;
+  }, [onPointSelect]);
 
   useEffect(() => {
     const token = process.env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN;
     if (!token || !containerRef.current) {
-      setHasError(true);
+      queueMicrotask(() => setHasError(true));
       return;
     }
 
@@ -68,14 +75,20 @@ export default function MapboxRouteMap({
     mapRef.current = map;
     map.addControl(new mapboxgl.NavigationControl({ showCompass: false }), "top-right");
 
-    const handleLoad = () => setReady(true);
+    const handleLoad = () => drawRef.current();
     const handleError = () => setHasError(true);
+    const handleClick = (event: MapMouseEvent) => {
+      const callback = onPointSelectRef.current;
+      if (callback) callback(routePointFromLngLat(event.lngLat.lng, event.lngLat.lat));
+    };
     map.on("load", handleLoad);
     map.on("error", handleError);
+    map.on("click", handleClick);
 
     return () => {
       map.off("load", handleLoad);
       map.off("error", handleError);
+      map.off("click", handleClick);
       markersRef.current.forEach((marker) => marker.remove());
       markersRef.current = [];
       map.remove();
@@ -85,67 +98,69 @@ export default function MapboxRouteMap({
 
   useEffect(() => {
     const map = mapRef.current;
-    if (!ready || !map) return;
+    if (!map) return;
 
-    markersRef.current.forEach((marker) => marker.remove());
-    markersRef.current = points.map((point, index) =>
-      new mapboxgl.Marker({ element: markerElement(String(index + 1), styles.numberedMarker) })
-        .setLngLat(toLngLat(point))
-        .addTo(map),
-    );
-
-    if (selectedPoint) {
-      markersRef.current.push(
-        new mapboxgl.Marker({ element: markerElement("P", styles.selectedMarker) })
-          .setLngLat(toLngLat(selectedPoint))
+    const draw = () => {
+      markersRef.current.forEach((marker) => marker.remove());
+      markersRef.current = points.map((point, index) =>
+        new mapboxgl.Marker({ element: markerElement(String(index + 1), styles.numberedMarker) })
+          .setLngLat(toLngLat(point))
           .addTo(map),
       );
-    }
 
-    if (map.getSource(ROUTE_LINE_SOURCE_ID)) {
-      map.removeLayer(ROUTE_LINE_SOURCE_ID);
-      map.removeSource(ROUTE_LINE_SOURCE_ID);
-    }
+      if (selectedPoint) {
+        markersRef.current.push(
+          new mapboxgl.Marker({ element: markerElement("P", styles.selectedMarker) })
+            .setLngLat(toLngLat(selectedPoint))
+            .addTo(map),
+        );
+      }
 
-    if (points.length > 1) {
-      map.addSource(ROUTE_LINE_SOURCE_ID, {
-        type: "geojson",
-        data: {
-          type: "Feature",
-          properties: {},
-          geometry: { type: "LineString", coordinates: toLngLatSequence(points) },
-        },
-      });
-      const lineLayer: LineLayerSpecification = {
-        id: ROUTE_LINE_SOURCE_ID,
-        type: "line",
-        source: ROUTE_LINE_SOURCE_ID,
-        layout: { "line-join": "round", "line-cap": "round" },
-        paint: { "line-color": cssToken("--wawa-brand-primary"), "line-width": 3 },
+      if (map.getSource(ROUTE_LINE_SOURCE_ID)) {
+        map.removeLayer(ROUTE_LINE_SOURCE_ID);
+        map.removeSource(ROUTE_LINE_SOURCE_ID);
+      }
+
+      const lineCoordinates = routeGeometry?.length ? routeGeometry : toLngLatSequence(points);
+
+      if (lineCoordinates.length > 1) {
+        map.addSource(ROUTE_LINE_SOURCE_ID, {
+          type: "geojson",
+          data: {
+            type: "Feature",
+            properties: {},
+            geometry: { type: "LineString", coordinates: lineCoordinates },
+          },
+        });
+        const lineLayer: LineLayerSpecification = {
+          id: ROUTE_LINE_SOURCE_ID,
+          type: "line",
+          source: ROUTE_LINE_SOURCE_ID,
+          layout: { "line-join": "round", "line-cap": "round" },
+          paint: { "line-color": cssToken("--wawa-brand-primary"), "line-width": 3 },
+        };
+        map.addLayer(lineLayer);
+      }
+
+      const bounds = routeBounds(points);
+      if (bounds) {
+        map.fitBounds(bounds, { padding: 48, maxZoom: 13, duration: 0 });
+      } else {
+        map.easeTo({ center: DEFAULT_MAP_CENTER, zoom: DEFAULT_MAP_ZOOM, duration: 0 });
+      }
+    };
+
+    drawRef.current = draw;
+
+    if (!map.isStyleLoaded()) {
+      map.once("style.load", draw);
+      return () => {
+        map.off("style.load", draw);
       };
-      map.addLayer(lineLayer);
     }
 
-    const bounds = routeBounds(points);
-    if (bounds) {
-      map.fitBounds(bounds, { padding: 48, maxZoom: 13, duration: 0 });
-    } else {
-      map.easeTo({ center: DEFAULT_MAP_CENTER, zoom: DEFAULT_MAP_ZOOM, duration: 0 });
-    }
-  }, [ready, points, selectedPoint]);
-
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!ready || !map || !onPointSelect) return;
-
-    const handleClick = (event: MapMouseEvent) => {
-      onPointSelect(routePointFromLngLat(event.lngLat.lng, event.lngLat.lat));
-    };
-    map.on("click", handleClick);
-    return () => {
-      map.off("click", handleClick);
-    };
-  }, [ready, onPointSelect]);
+    draw();
+  }, [points, routeGeometry, selectedPoint]);
 
   const placeCenterStop = useCallback(() => {
     const map = mapRef.current;

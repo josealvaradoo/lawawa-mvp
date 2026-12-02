@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import MapboxRouteMap from "./MapboxRouteMap";
 
@@ -30,10 +30,15 @@ interface FakeMapLike {
   fitBounds(bounds: [[number, number], [number, number]]): FakeMapLike;
   easeTo(options: { center: [number, number]; zoom: number; duration: number }): FakeMapLike;
   getCenter(): { lng: number; lat: number };
+  isStyleLoaded(): boolean;
+  once(type: string, handler: (event?: unknown) => void): FakeMapLike;
   remove(): void;
 }
 
-const { instances } = vi.hoisted(() => ({ instances: [] as FakeMapLike[] }));
+const { instances, styleState } = vi.hoisted(() => ({
+  instances: [] as FakeMapLike[],
+  styleState: { loaded: true },
+}));
 
 vi.mock("mapbox-gl", () => {
   class FakeMap {
@@ -69,6 +74,11 @@ vi.mock("mapbox-gl", () => {
     fitBounds(bounds: [[number, number], [number, number]]) { this.bounds = bounds; return this; }
     easeTo() { return this; }
     getCenter() { return { lng: -68.15, lat: 10.35 }; }
+    isStyleLoaded() { return styleState.loaded; }
+    once(type: string, handler: (event?: unknown) => void) {
+      (this.handlers[type] ??= []).push(handler);
+      return this;
+    }
     remove() {}
   }
 
@@ -96,6 +106,7 @@ vi.mock("mapbox-gl", () => {
 describe("MapboxRouteMap", () => {
   beforeEach(() => {
     instances.length = 0;
+    styleState.loaded = true;
     process.env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN = "pk.test-token";
   });
 
@@ -118,6 +129,26 @@ describe("MapboxRouteMap", () => {
     ]);
     expect(instances[0].bounds).toEqual([[-68.15, 10.35], [-68.05, 10.42]]);
     expect(instances[0].markers.map((marker) => marker.element.textContent)).toEqual(["1", "2"]);
+  });
+
+  it("waits for the map style before adding the route source", async () => {
+    styleState.loaded = false;
+    render(
+      <MapboxRouteMap
+        label="Mapa de la ruta Ruta Norte"
+        points={[{ x: 10.35, y: -68.15 }, { x: 10.42, y: -68.05 }]}
+      />,
+    );
+
+    await waitFor(() => expect(instances[0].handlers["style.load"]).toHaveLength(1));
+    expect(instances[0].sources["route-line"]).toBeUndefined();
+
+    styleState.loaded = true;
+    act(() => {
+      instances[0].handlers["style.load"][0]();
+    });
+
+    await waitFor(() => expect(instances[0].sources["route-line"]).toBeDefined());
   });
 
   it("turns a Mapbox click into the route's {x, y} contract", async () => {
@@ -143,13 +174,31 @@ describe("MapboxRouteMap", () => {
     expect(onPointSelect).toHaveBeenCalledWith({ x: 10.35, y: -68.15 });
   });
 
-  it("shows Spanish feedback when the public token is missing", () => {
+  it("shows Spanish feedback when the public token is missing", async () => {
     delete process.env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN;
     render(<MapboxRouteMap label="Mapa de la ruta Ruta Norte" points={[]} />);
 
-    expect(screen.getByRole("status")).toHaveTextContent(
+    expect(await screen.findByRole("status")).toHaveTextContent(
       "El mapa no está disponible. Configura NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN.",
     );
     expect(instances).toHaveLength(0);
+  });
+
+  it("draws the computed road geometry instead of the straight line when provided", async () => {
+    const roadGeometry: [number, number][] = [
+      [-68.2, 10.3],
+      [-68.19, 10.31],
+      [-68.15, 10.35],
+    ];
+    render(
+      <MapboxRouteMap
+        label="Mapa de la ruta Ruta Norte"
+        points={[{ x: 10.3, y: -68.2 }, { x: 10.35, y: -68.15 }]}
+        routeGeometry={roadGeometry}
+      />,
+    );
+
+    await waitFor(() => expect(instances[0].sources["route-line"]).toBeDefined());
+    expect(instances[0].sources["route-line"].data.geometry.coordinates).toEqual(roadGeometry);
   });
 });

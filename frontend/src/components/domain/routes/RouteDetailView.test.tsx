@@ -14,8 +14,16 @@ vi.mock("@/hooks/routes/useRoutes", () => ({ useRoute }));
 vi.mock("@/hooks/duties/useDuties", () => ({ useAllDuties }));
 vi.mock("@/hooks/drivers/useDrivers", () => ({ useAllDrivers }));
 vi.mock("@/hooks/vehicles/useVehicles", () => ({ useAllVehicles }));
-vi.mock("./MapboxRouteMapLoader", () => ({
-  MapboxRouteMapLoader: ({ label }: { label: string }) => <div aria-label={label} role="img" />,
+vi.mock("./RouteMap", () => ({
+  RouteMap: ({ points, routeName }: { points: unknown[]; routeName: string }) => (
+    <div
+      aria-label={`Mapa de la ruta ${routeName} con ${points.length} ${points.length === 1 ? "parada" : "paradas"}`}
+      role="img"
+    />
+  ),
+}));
+vi.mock("@/hooks/routes/useRouteDirections", () => ({
+  useRouteDirections: () => ({ data: undefined, isFetching: false, isError: false }),
 }));
 
 const loaded = <T,>(data: T) => ({ data, isLoading: false, isError: false });

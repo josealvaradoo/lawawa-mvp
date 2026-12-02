@@ -6,6 +6,7 @@ import type { RoutePointPayload } from "@/lib/types";
 export interface MapboxRouteMapLoaderProps {
   points: RoutePointPayload[];
   label: string;
+  routeGeometry?: [number, number][] | null;
   selectedPoint?: RoutePointPayload | null;
   onPointSelect?: (point: RoutePointPayload) => void;
 }

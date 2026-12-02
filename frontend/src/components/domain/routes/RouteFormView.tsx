@@ -11,9 +11,11 @@ import { Drawer } from "@/components/ui/Drawer/Drawer";
 import { Hint } from "@/components/ui/Hint/Hint";
 import { Input } from "@/components/ui/Input/Input";
 import { useCreateRoute, useRoute, useUpdateRoute } from "@/hooks/routes/useRoutes";
+import { cn } from "@/lib/cn";
 import type { RoutePayload, RoutePointPayload } from "@/lib/types";
-import { RouteActionLink } from "./RouteActionLink";
-import { clearRouteDraft, emptyRouteDraft, readRouteDraft, writeRouteDraft } from "./routeDraft";
+import { StopPicker } from "./StopPicker";
+import { emptyRouteDraft } from "./routeDraft";
+import { remapIndexedValues, reorderRoutePoints } from "./routeOrder";
 
 export interface RouteFormViewProps {
   id?: string;
@@ -40,47 +42,21 @@ export function RouteFormView({ id }: RouteFormViewProps) {
   const createRoute = useCreateRoute();
   const updateRoute = useUpdateRoute();
   const routeQuery = useRoute(id ?? "");
-  const [draft, setDraft] = useState<RoutePayload>(emptyRouteDraft);
-  const [hydrated, setHydrated] = useState(false);
-  const [dirty, setDirty] = useState(false);
+  const [draft, setDraft] = useState<RoutePayload>(() => emptyRouteDraft());
   const [seededId, setSeededId] = useState<string | null>(null);
   const [nameError, setNameError] = useState("");
+  const [pointsError, setPointsError] = useState("");
   const [coordinateInputs, setCoordinateInputs] = useState<Record<string, string>>({});
   const [coordinateErrors, setCoordinateErrors] = useState<CoordinateErrors>({});
   const [confirmingIndex, setConfirmingIndex] = useState<number | null>(null);
+  const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
+  const [dropIndex, setDropIndex] = useState<number | null>(null);
+  const [movementMessage, setMovementMessage] = useState("");
+  const [stopPickerOpen, setStopPickerOpen] = useState(false);
+  const [selectedStop, setSelectedStop] = useState<RoutePointPayload | null>(null);
 
   useEffect(() => {
-    if (isEditing) return;
-
-    const syncFromStorage = () => {
-      setDraft(readRouteDraft());
-      setDirty(false);
-      setHydrated(true);
-      setNameError("");
-      setCoordinateInputs({});
-      setCoordinateErrors({});
-      setConfirmingIndex(null);
-    };
-
-    syncFromStorage();
-    window.addEventListener("pageshow", syncFromStorage);
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === "visible") syncFromStorage();
-    };
-    document.addEventListener("visibilitychange", handleVisibilityChange);
-
-    return () => {
-      window.removeEventListener("pageshow", syncFromStorage);
-      document.removeEventListener("visibilitychange", handleVisibilityChange);
-    };
-  }, [isEditing]);
-
-  useEffect(() => {
-    if (!isEditing && hydrated && dirty) writeRouteDraft(draft);
-  }, [draft, dirty, hydrated, isEditing]);
-
-  useEffect(() => {
-    if (!id || !routeQuery.data || seededId === id) return;
+    if (!isEditing || !id || seededId === id || !routeQuery.data) return;
     const route = routeQuery.data;
     const timer = window.setTimeout(() => {
       setDraft({
@@ -89,12 +65,16 @@ export function RouteFormView({ id }: RouteFormViewProps) {
       });
       setSeededId(id);
       setNameError("");
+      setPointsError("");
       setCoordinateInputs({});
       setCoordinateErrors({});
       setConfirmingIndex(null);
+      setMovementMessage("");
+      setStopPickerOpen(false);
+      setSelectedStop(null);
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [id, routeQuery.data, seededId]);
+  }, [id, isEditing, routeQuery.data, seededId]);
 
   if (isEditing && routeQuery.isLoading) {
     return (
@@ -118,6 +98,7 @@ export function RouteFormView({ id }: RouteFormViewProps) {
   const isError = isEditing ? updateRoute.isError : createRoute.isError;
   const errorItems: FormErrorItem[] = [
     ...(nameError ? [{ id: "name", label: "Nombre", message: nameError }] : []),
+    ...(pointsError ? [{ id: "points", label: "Paradas", message: pointsError }] : []),
     ...Object.entries(coordinateErrors).map(([key, message]) => {
       const [index, axis] = key.split("-");
       return {
@@ -129,8 +110,27 @@ export function RouteFormView({ id }: RouteFormViewProps) {
   ];
 
   function close() {
-    if (!isEditing) clearRouteDraft();
     router.push(isEditing ? `/routes/${id}` : "/routes");
+  }
+
+  function openStopPicker() {
+    setSelectedStop(null);
+    setStopPickerOpen(true);
+  }
+
+  function closeStopPicker() {
+    setStopPickerOpen(false);
+    setSelectedStop(null);
+  }
+
+  function addSelectedStop() {
+    if (!selectedStop) return;
+    setDraft((current) => ({
+      ...current,
+      points: [...current.points, selectedStop],
+    }));
+    setPointsError("");
+    closeStopPicker();
   }
 
   function updatePoint(index: number, axis: Axis, rawValue: string) {
@@ -152,7 +152,6 @@ export function RouteFormView({ id }: RouteFormViewProps) {
         position === index ? { ...point, [axis]: parsed } : point,
       ),
     }));
-    setDirty(true);
   }
 
   function removePoint(index: number) {
@@ -163,7 +162,40 @@ export function RouteFormView({ id }: RouteFormViewProps) {
     setCoordinateInputs({});
     setCoordinateErrors({});
     setConfirmingIndex(null);
-    setDirty(true);
+  }
+
+  function clearDragState() {
+    setDraggedIndex(null);
+    setDropIndex(null);
+  }
+
+  function moveStop(from: number, to: number) {
+    if (
+      !Number.isInteger(from) || !Number.isInteger(to) ||
+      from < 0 || to < 0 ||
+      from >= draft.points.length || to >= draft.points.length ||
+      from === to
+    ) return;
+
+    setDraft((current) => ({
+      ...current,
+      points: reorderRoutePoints(current.points, from, to),
+    }));
+    const nextInputs = remapIndexedValues(coordinateInputs, from, to);
+    const nextErrors: CoordinateErrors = {};
+    for (const [key, message] of Object.entries(remapIndexedValues(coordinateErrors, from, to))) {
+      const match = /^(\d+)-(x|y)$/.exec(key);
+      if (!match) {
+        nextErrors[key] = message;
+        continue;
+      }
+      const reason = message.replace(/^La coordenada [xy] de la parada \d+ /, "");
+      nextErrors[key] = `La coordenada ${match[2]} de la parada ${Number(match[1]) + 1} ${reason}`;
+    }
+    setCoordinateInputs(nextInputs);
+    setCoordinateErrors(nextErrors);
+    setConfirmingIndex(null);
+    setMovementMessage(`Parada movida a la posición ${to + 1}.`);
   }
 
   function validateBeforeSave(): FormErrorItem[] {
@@ -173,6 +205,14 @@ export function RouteFormView({ id }: RouteFormViewProps) {
     if (draft.name.trim() === "") {
       const message = "El nombre de la ruta es obligatorio.";
       items.push({ id: "name", label: "Nombre", message });
+    }
+
+    if (draft.points.length === 0) {
+      items.push({
+        id: "points",
+        label: "Paradas",
+        message: "La ruta debe tener al menos una parada.",
+      });
     }
 
     draft.points.forEach((point, index) => {
@@ -191,6 +231,7 @@ export function RouteFormView({ id }: RouteFormViewProps) {
     });
 
     setNameError(items.find((item) => item.id === "name")?.message ?? "");
+    setPointsError(items.find((item) => item.id === "points")?.message ?? "");
     setCoordinateErrors(nextCoordinateErrors);
     return items;
   }
@@ -202,7 +243,6 @@ export function RouteFormView({ id }: RouteFormViewProps) {
     const options = {
       onSuccess: () => {
         toast.success(isEditing ? "Ruta actualizada correctamente." : "Ruta creada correctamente.");
-        if (!isEditing) clearRouteDraft();
         router.push(isEditing ? `/routes/${id}` : "/routes");
       },
     };
@@ -249,22 +289,44 @@ export function RouteFormView({ id }: RouteFormViewProps) {
               onChange={(event) => {
                 setDraft((current) => ({ ...current, name: event.target.value }));
                 setNameError("");
-                setDirty(true);
               }}
             />
           </FormField>
 
-          <section aria-label="Paradas" className="space-y-3">
+          <section id="points" tabIndex={-1} aria-label="Paradas" className="space-y-3">
             <div className="flex items-center justify-between gap-3">
               <p className="text-xs font-semibold text-text-secondary">
                 Paradas <span className="font-wawa-mono text-text-muted">points</span>
               </p>
-              {isEditing ? null : (
-                <RouteActionLink href="/routes/add-stop" variant="secondary">
-                  + Añadir parada
-                </RouteActionLink>
-              )}
+              <Button
+                aria-controls="route-stop-picker"
+                aria-expanded={stopPickerOpen}
+                onClick={openStopPicker}
+                variant="secondary"
+              >
+                + Añadir parada
+              </Button>
             </div>
+
+            <p aria-live="polite" className="sr-only">{movementMessage}</p>
+
+            {stopPickerOpen ? (
+              <div
+                aria-label="Selector de paradas"
+                className="rounded-control border border-border-subtle bg-surface-card p-3"
+                id="route-stop-picker"
+                role="region"
+              >
+                <StopPicker
+                  onAdd={addSelectedStop}
+                  onCancel={closeStopPicker}
+                  onPointSelect={setSelectedStop}
+                  points={draft.points}
+                  routeName={draft.name}
+                  selectedPoint={selectedStop}
+                />
+              </div>
+            ) : null}
 
             {draft.points.length === 0 ? (
               <Hint>Todavía no hay paradas. Añade la primera desde el mapa.</Hint>
@@ -275,8 +337,30 @@ export function RouteFormView({ id }: RouteFormViewProps) {
                   const yKey = coordinateKey(index, "y");
                   return (
                     <li
-                      className="grid grid-cols-2 gap-3 rounded-control border border-border-subtle bg-surface-canvas p-3"
+                      className={cn(
+                        "grid grid-cols-2 gap-3 rounded-control border p-3",
+                        dropIndex === index && draggedIndex !== index
+                          ? "border-brand-primary bg-brand-tint"
+                          : "border-border-subtle bg-surface-canvas",
+                      )}
+                      draggable
                       key={`${index}-${point.x}-${point.y}`}
+                      onDragEnd={clearDragState}
+                      onDragOver={(event) => {
+                        event.preventDefault();
+                        setDropIndex(index);
+                      }}
+                      onDragStart={(event) => {
+                        setDraggedIndex(index);
+                        event.dataTransfer?.setData("text/plain", String(index));
+                      }}
+                      onDrop={(event) => {
+                        event.preventDefault();
+                        const transferred = event.dataTransfer?.getData("text/plain");
+                        const from = draggedIndex ?? (transferred ? Number(transferred) : null);
+                        if (from !== null) moveStop(from, index);
+                        clearDragState();
+                      }}
                     >
                       <FormField label="Coordenada x" schemaKey="x">
                         <Input
@@ -329,6 +413,26 @@ export function RouteFormView({ id }: RouteFormViewProps) {
                           Eliminar parada {index + 1}
                         </Button>
                       )}
+                      <div className="col-span-2 flex gap-2">
+                        <Button
+                          aria-label={`Subir parada ${index + 1}`}
+                          disabled={index === 0}
+                          onClick={() => moveStop(index, index - 1)}
+                          size="sm"
+                          variant="secondary"
+                        >
+                          Subir parada {index + 1}
+                        </Button>
+                        <Button
+                          aria-label={`Bajar parada ${index + 1}`}
+                          disabled={index === draft.points.length - 1}
+                          onClick={() => moveStop(index, index + 1)}
+                          size="sm"
+                          variant="secondary"
+                        >
+                          Bajar parada {index + 1}
+                        </Button>
+                      </div>
                     </li>
                   );
                 })}

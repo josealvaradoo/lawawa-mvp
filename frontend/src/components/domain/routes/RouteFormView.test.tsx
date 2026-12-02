@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AddStopView } from "./AddStopView";
 import { RouteFormView } from "./RouteFormView";
 
+type Point = { x: number; y: number };
+
 const mocks = vi.hoisted(() => ({
   createRoute: vi.fn(),
   updateRoute: vi.fn(),
@@ -12,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   refetchRoute: vi.fn(),
   createState: { isError: false, isPending: false },
   updateState: { isError: false, isPending: false },
+  mapPoint: { x: 10.35, y: -68.15 } as { x: number; y: number },
 }));
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: mocks.push }) }));
@@ -43,22 +46,14 @@ vi.mock("./MapboxRouteMapLoader", () => ({
   }) => (
     <button
       aria-label={label}
-      onClick={() => onPointSelect?.({ x: 10.35, y: -68.15 })}
+      onClick={() => onPointSelect?.(mocks.mapPoint)}
       type="button"
     />
   ),
 }));
 
 const STORAGE_KEY = "wawa.route.draft";
-type Draft = { name?: string; points?: { x: number; y: number }[] };
-
-function storedDraft(): Draft {
-  return JSON.parse(sessionStorage.getItem(STORAGE_KEY) ?? "{}") as Draft;
-}
-
-function seedDraft(name = "Ruta norte", points: Draft["points"] = [{ x: 10.35, y: -68.15 }]) {
-  sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ name, points }));
-}
+const DEFAULT_POINT: Point = { x: 10.35, y: -68.15 };
 
 function loaded<T>(data: T) {
   return { data, isLoading: false, isError: false, refetch: mocks.refetchRoute };
@@ -71,9 +66,68 @@ const route = {
   isActive: true,
 };
 
-function placeCenterStop() {
+function openStopPicker() {
+  fireEvent.click(screen.getByRole("button", { name: "+ Añadir parada" }));
+  return screen.getByRole("region", { name: "Selector de paradas" });
+}
+
+function placeCenterStop(point: Point = DEFAULT_POINT) {
+  mocks.mapPoint = point;
   fireEvent.click(screen.getByRole("button", { name: "Área del mapa para colocar una parada" }));
   fireEvent.click(screen.getByRole("button", { name: "Añadir punto" }));
+}
+
+function fillCreateForm(name?: string, points: Point[] = [DEFAULT_POINT]) {
+  if (name !== undefined) {
+    fireEvent.change(screen.getByLabelText("Nombre"), { target: { value: name } });
+  }
+  for (const point of points) {
+    openStopPicker();
+    placeCenterStop(point);
+  }
+}
+
+async function expectNoStorageAccess(run: () => void | Promise<void>) {
+  const storagePrototype = window.Storage.prototype;
+  const spies = [
+    vi.spyOn(storagePrototype, "getItem"),
+    vi.spyOn(storagePrototype, "setItem"),
+    vi.spyOn(storagePrototype, "removeItem"),
+    vi.spyOn(storagePrototype, "clear"),
+    vi.spyOn(storagePrototype, "key"),
+  ];
+
+  try {
+    await run();
+    const calls: unknown[][] = [];
+    for (const spy of spies) {
+      calls.push(...(spy.mock.calls as unknown as unknown[][]));
+    }
+    expect(calls).toEqual([]);
+  } finally {
+    for (const spy of spies) {
+      spy.mockRestore();
+    }
+  }
+}
+
+function dataTransferStub() {
+  let data = "";
+  return {
+    setData: vi.fn((_format: string, value: string) => {
+      data = value;
+    }),
+    getData: vi.fn(() => data),
+  };
+}
+
+function dragStop(from: HTMLElement, to: HTMLElement, transfer = dataTransferStub()) {
+  const eventInit = { dataTransfer: transfer as unknown as DataTransfer };
+  fireEvent.dragStart(from, eventInit);
+  fireEvent.dragOver(to, eventInit);
+  fireEvent.drop(to, eventInit);
+  fireEvent.dragEnd(from, eventInit);
+  return transfer;
 }
 
 describe("RouteFormView", () => {
@@ -86,27 +140,40 @@ describe("RouteFormView", () => {
     mocks.toastSuccess.mockReset();
     mocks.refetchRoute.mockReset();
     mocks.useRoute.mockReturnValue(loaded(undefined));
+    mocks.mapPoint = DEFAULT_POINT;
     Object.assign(mocks.createState, { isError: false, isPending: false });
     Object.assign(mocks.updateState, { isError: false, isPending: false });
     Object.defineProperty(document, "visibilityState", { configurable: true, value: "visible" });
   });
 
-  it("creates from the stored draft using only backend keys and returns to the list", async () => {
+  it("creates a route from form fields using only backend keys and returns to the list", async () => {
     mocks.createRoute.mockImplementation((_payload: unknown, options: { onSuccess?: () => void }) => {
       options.onSuccess?.();
     });
-    seedDraft();
+
+    await expectNoStorageAccess(() => {
+      render(<RouteFormView />);
+      fillCreateForm("Ruta norte", [{ x: 10.35, y: -68.15 }]);
+      expect(screen.getByDisplayValue("Ruta norte")).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole("button", { name: "Guardar ruta" }));
+
+      expect(mocks.createRoute).toHaveBeenCalledWith(
+        { name: "Ruta norte", points: [{ x: 10.35, y: -68.15 }] },
+        expect.objectContaining({ onSuccess: expect.any(Function) }),
+      );
+      expect(mocks.updateRoute).not.toHaveBeenCalled();
+      expect(mocks.push).toHaveBeenCalledWith("/routes");
+    });
+  });
+
+  it("shows the first added stop immediately in create mode without a storage round trip", () => {
     render(<RouteFormView />);
-    await waitFor(() => expect(screen.getByDisplayValue("Ruta norte")).toBeInTheDocument());
 
-    fireEvent.click(screen.getByRole("button", { name: "Guardar ruta" }));
+    fireEvent.click(screen.getByRole("button", { name: "+ Añadir parada" }));
+    placeCenterStop();
 
-    expect(mocks.createRoute).toHaveBeenCalledWith(
-      { name: "Ruta norte", points: [{ x: 10.35, y: -68.15 }] },
-      expect.objectContaining({ onSuccess: expect.any(Function) }),
-    );
-    expect(mocks.updateRoute).not.toHaveBeenCalled();
-    expect(mocks.push).toHaveBeenCalledWith("/routes");
+    expect(screen.getByRole("button", { name: "Eliminar parada 1" })).toBeInTheDocument();
     expect(sessionStorage.getItem(STORAGE_KEY)).toBeNull();
   });
 
@@ -121,21 +188,20 @@ describe("RouteFormView", () => {
     expect(mocks.push).not.toHaveBeenCalled();
   });
 
-  it("clears the create draft and returns to the list on cancel", async () => {
-    seedDraft();
-    render(<RouteFormView />);
-    await waitFor(() => expect(screen.getByDisplayValue("Ruta norte")).toBeInTheDocument());
+  it("returns to the list on cancel in create mode without storing anything", async () => {
+    await expectNoStorageAccess(() => {
+      render(<RouteFormView />);
+      fillCreateForm("Ruta norte", [{ x: 1, y: 2 }]);
 
-    fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+      fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
 
-    expect(mocks.push).toHaveBeenCalledWith("/routes");
-    expect(sessionStorage.getItem(STORAGE_KEY)).toBeNull();
+      expect(mocks.push).toHaveBeenCalledWith("/routes");
+    });
   });
 
-  it("keeps schema keys as monospaced metadata and does not render an isActive control", async () => {
-    seedDraft();
+  it("keeps schema keys as monospaced metadata and does not render an isActive control", () => {
     render(<RouteFormView />);
-    await waitFor(() => expect(screen.getByDisplayValue("Ruta norte")).toBeInTheDocument());
+    fillCreateForm("Ruta norte");
 
     for (const key of ["name", "points", "x", "y"]) {
       expect(screen.getByText(key)).toHaveClass("font-wawa-mono");
@@ -157,42 +223,41 @@ describe("RouteFormView", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("No se pudo guardar la ruta.");
   });
 
-  it("shows the stop added by AddStopView after the /routes/new page is restored", async () => {
-    seedDraft("Ruta norte", []);
+  it("keeps its in-memory stops when AddStopView writes a draft and the page is restored", async () => {
     const form = render(<RouteFormView />);
-    await waitFor(() => expect(screen.getByDisplayValue("Ruta norte")).toBeInTheDocument());
+    fillCreateForm("Ruta norte", [DEFAULT_POINT]);
     fireEvent.change(screen.getByLabelText("Nombre"), { target: { value: "Ruta Norte" } });
-    expect(storedDraft()).toEqual({ name: "Ruta Norte", points: [] });
 
     const addStop = render(<AddStopView />);
-    placeCenterStop();
+    placeCenterStop({ x: 7, y: 8 });
     expect(mocks.push).toHaveBeenLastCalledWith("/routes/new");
-    expect(storedDraft()).toEqual({ name: "Ruta Norte", points: [{ x: 10.35, y: -68.15 }] });
+    expect(mocks.toastSuccess).toHaveBeenCalledWith("Parada añadida a la ruta.");
 
-    fireEvent(window, new Event("pageshow"));
+    await expectNoStorageAccess(() => {
+      fireEvent(window, new Event("pageshow"));
 
-    await waitFor(() => expect(screen.getByLabelText("Coordenada x")).toHaveValue(10.35));
-    expect(screen.getByLabelText("Coordenada y")).toHaveValue(-68.15);
-    expect(screen.getByDisplayValue("Ruta Norte")).toBeInTheDocument();
-    expect(storedDraft()).toEqual({ name: "Ruta Norte", points: [{ x: 10.35, y: -68.15 }] });
+      expect(screen.getByDisplayValue("Ruta Norte")).toBeInTheDocument();
+      expect(screen.getAllByLabelText("Coordenada x")).toHaveLength(1);
+      expect(screen.getByLabelText("Coordenada x")).toHaveValue(10.35);
+      expect(screen.getByLabelText("Coordenada y")).toHaveValue(-68.15);
+    });
 
     addStop.unmount();
     form.unmount();
   });
 
-  it("re-reads the draft when the page becomes visible again without overwriting it", async () => {
-    seedDraft("Ruta norte", []);
+  it("ignores visibility changes and does not read browser storage in create mode", async () => {
     render(<RouteFormView />);
-    await waitFor(() => expect(screen.getByDisplayValue("Ruta norte")).toBeInTheDocument());
+    fillCreateForm("Ruta norte", [{ x: 1, y: 2 }]);
     fireEvent.change(screen.getByLabelText("Nombre"), { target: { value: "Ruta Norte" } });
 
-    const appended = { name: "Ruta Norte", points: [{ x: 1, y: 2 }] };
-    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(appended));
-    fireEvent(document, new Event("visibilitychange"));
+    await expectNoStorageAccess(() => {
+      fireEvent(document, new Event("visibilitychange"));
 
-    await waitFor(() => expect(screen.getByLabelText("Coordenada x")).toHaveValue(1));
-    expect(screen.getByLabelText("Coordenada y")).toHaveValue(2);
-    expect(storedDraft()).toEqual(appended);
+      expect(screen.getByDisplayValue("Ruta Norte")).toBeInTheDocument();
+      expect(screen.getByLabelText("Coordenada x")).toHaveValue(1);
+      expect(screen.getByLabelText("Coordenada y")).toHaveValue(2);
+    });
   });
 
   it("seeds the form with useRoute when an id is present and saves through useUpdateRoute", async () => {
@@ -246,10 +311,9 @@ describe("RouteFormView", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("No se pudo guardar la ruta.");
   });
 
-  it("muestra errores de nombre y coordenadas con resumen y aria-invalid", async () => {
-    seedDraft("Ruta norte", [{ x: 10.35, y: -68.15 }]);
+  it("muestra errores de nombre y coordenadas con resumen y aria-invalid", () => {
     render(<RouteFormView />);
-    await waitFor(() => expect(screen.getByLabelText("Nombre")).toHaveValue("Ruta norte"));
+    fillCreateForm("Ruta norte", [DEFAULT_POINT]);
 
     fireEvent.change(screen.getByLabelText("Nombre"), { target: { value: "   " } });
     fireEvent.change(screen.getByLabelText("Coordenada x"), { target: { value: "" } });
@@ -269,23 +333,24 @@ describe("RouteFormView", () => {
     expect(mocks.push).not.toHaveBeenCalled();
   });
 
-  it("no muta ni guarda una coordenada rechazada en el borrador", async () => {
-    const draft = { name: "Ruta norte", points: [{ x: 10.35, y: -68.15 }] };
-    seedDraft(draft.name, draft.points);
-    render(<RouteFormView />);
-    await waitFor(() => expect(screen.getByLabelText("Coordenada x")).toHaveValue(10.35));
+  it("no guarda ni escribe almacenamiento con una coordenada rechazada", async () => {
+    await expectNoStorageAccess(() => {
+      render(<RouteFormView />);
+      fillCreateForm("Ruta norte", [DEFAULT_POINT]);
 
-    fireEvent.change(screen.getByLabelText("Coordenada x"), { target: { value: "" } });
-    fireEvent.click(screen.getByRole("button", { name: "Guardar ruta" }));
+      fireEvent.change(screen.getByLabelText("Coordenada x"), { target: { value: "" } });
+      fireEvent.click(screen.getByRole("button", { name: "Guardar ruta" }));
 
-    expect(storedDraft()).toEqual(draft);
-    expect(mocks.createRoute).not.toHaveBeenCalled();
+      expect((screen.getByLabelText("Coordenada x") as HTMLInputElement).value).toBe("");
+      expect(screen.getByLabelText("Coordenada y")).toHaveValue(-68.15);
+      expect(screen.getByText("La coordenada x de la parada 1 es obligatoria.")).toBeInTheDocument();
+      expect(mocks.createRoute).not.toHaveBeenCalled();
+    });
   });
 
   it("pide confirmación antes de eliminar una parada y permite cancelar", async () => {
-    seedDraft("Ruta norte", [{ x: 1, y: 2 }, { x: 3, y: 4 }]);
     render(<RouteFormView />);
-    await waitFor(() => expect(screen.getAllByLabelText("Coordenada x")).toHaveLength(2));
+    fillCreateForm("Ruta norte", [{ x: 1, y: 2 }, { x: 3, y: 4 }]);
 
     fireEvent.click(screen.getByRole("button", { name: "Eliminar parada 1" }));
 
@@ -301,14 +366,19 @@ describe("RouteFormView", () => {
       .getByRole("button", { name: "Confirmar" }));
 
     await waitFor(() => expect(screen.getAllByLabelText("Coordenada x")).toHaveLength(1));
-    expect(storedDraft().points).toEqual([{ x: 3, y: 4 }]);
-    expect(mocks.createRoute).not.toHaveBeenCalled();
+    expect(screen.getByLabelText("Coordenada x")).toHaveValue(3);
+
+    fireEvent.click(screen.getByRole("button", { name: "Guardar ruta" }));
+    expect(mocks.createRoute).toHaveBeenCalledWith(
+      { name: "Ruta norte", points: [{ x: 3, y: 4 }] },
+      expect.objectContaining({ onSuccess: expect.any(Function) }),
+    );
   });
 
   it("reintenta el guardado desde el aviso de error con los datos actuales", async () => {
-    seedDraft("Ruta norte", [{ x: 1, y: 2 }]);
     mocks.createState.isError = true;
     render(<RouteFormView />);
+    fillCreateForm("Ruta norte", [{ x: 1, y: 2 }]);
     await waitFor(() => expect(screen.getByDisplayValue("Ruta norte")).toBeInTheDocument());
 
     fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
@@ -326,9 +396,9 @@ describe("RouteFormView", () => {
     mocks.createRoute.mockImplementation((_payload: unknown, options: { onSuccess?: () => void }) => {
       options.onSuccess?.();
     });
-    seedDraft("Ruta norte", [{ x: 1, y: 2 }]);
     const create = render(<RouteFormView />);
-    await waitFor(() => expect(screen.getByDisplayValue("Ruta norte")).toBeInTheDocument());
+    fillCreateForm("Ruta norte", [{ x: 1, y: 2 }]);
+    expect(screen.getByDisplayValue("Ruta norte")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Guardar ruta" }));
     expect(order).toEqual(["toast", "navigate"]);
     expect(mocks.toastSuccess).toHaveBeenCalledWith("Ruta creada correctamente.");
@@ -345,6 +415,321 @@ describe("RouteFormView", () => {
     expect(order).toEqual(["toast", "navigate"]);
     expect(mocks.toastSuccess).toHaveBeenLastCalledWith("Ruta actualizada correctamente.");
     edit.unmount();
+  });
+
+  it("abre el selector desde el botón inline de añadir parada en creación", () => {
+    render(<RouteFormView />);
+    const addButton = screen.getByRole("button", { name: "+ Añadir parada" });
+
+    expect(addButton).toHaveAttribute("aria-controls", "route-stop-picker");
+    expect(addButton).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("link", { name: "+ Añadir parada" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Selector de paradas" })).not.toBeInTheDocument();
+
+    fireEvent.click(addButton);
+
+    expect(screen.getByRole("region", { name: "Selector de paradas" })).toBeInTheDocument();
+    expect(addButton).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("muestra el selector en edición y envía la parada añadida en un único PATCH", async () => {
+    mocks.useRoute.mockReturnValue(loaded({
+      ...route,
+      points: [{ x: 1, y: 2 }, { x: 3, y: 4 }],
+    }));
+    render(<RouteFormView id="r1" />);
+    await waitFor(() => expect(screen.getAllByLabelText("Coordenada x")).toHaveLength(2));
+    expect(screen.queryByRole("link", { name: "+ Añadir parada" })).not.toBeInTheDocument();
+
+    const picker = openStopPicker();
+    expect(picker).toBeInTheDocument();
+    placeCenterStop();
+
+    expect(screen.queryByRole("region", { name: "Selector de paradas" })).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.getAllByLabelText("Coordenada x")).toHaveLength(3));
+    expect(screen.getAllByLabelText("Coordenada x")[2]).toHaveValue(10.35);
+    expect(screen.getAllByLabelText("Coordenada y")[2]).toHaveValue(-68.15);
+
+    fireEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
+
+    expect(mocks.updateRoute).toHaveBeenCalledTimes(1);
+    expect(mocks.createRoute).not.toHaveBeenCalled();
+    expect(mocks.updateRoute).toHaveBeenCalledWith(
+      {
+        id: "r1",
+        payload: {
+          name: "Ruta Norte",
+          points: [{ x: 1, y: 2 }, { x: 3, y: 4 }, { x: 10.35, y: -68.15 }],
+        },
+      },
+      expect.objectContaining({ onSuccess: expect.any(Function) }),
+    );
+  });
+
+  it("cierra el selector al cancelar sin añadir ninguna parada", async () => {
+    mocks.useRoute.mockReturnValue(loaded(route));
+    render(<RouteFormView id="r1" />);
+    await waitFor(() => expect(screen.getByLabelText("Coordenada x")).toHaveValue(10.35));
+
+    const picker = openStopPicker();
+    fireEvent.click(screen.getByRole("button", { name: "Área del mapa para colocar una parada" }));
+    expect(screen.getByText("Se añadirá a la ruta «Ruta Norte».")).toBeInTheDocument();
+    fireEvent.click(within(picker).getByRole("button", { name: "Cancelar" }));
+
+    expect(screen.queryByRole("region", { name: "Selector de paradas" })).not.toBeInTheDocument();
+    expect(screen.getAllByLabelText("Coordenada x")).toHaveLength(1);
+
+    fireEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
+    const [variables] = mocks.updateRoute.mock.calls[0] as [
+      { id: string; payload: { name: string; points: { x: number; y: number }[] } },
+    ];
+    expect(variables.payload.points).toEqual([{ x: 10.35, y: -68.15 }]);
+  });
+
+  it("permite añadir una parada después de ver el error de cero paradas", async () => {
+    mocks.useRoute.mockReturnValue(loaded({ ...route, points: [] }));
+    render(<RouteFormView id="r1" />);
+    await waitFor(() => expect(screen.getByDisplayValue("Ruta Norte")).toBeInTheDocument());
+
+    fireEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("La ruta debe tener al menos una parada.");
+
+    openStopPicker();
+    placeCenterStop();
+
+    await waitFor(() => expect(screen.getByLabelText("Coordenada x")).toHaveValue(10.35));
+    expect(screen.queryByText("La ruta debe tener al menos una parada.")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
+    expect(mocks.updateRoute).toHaveBeenCalledWith(
+      {
+        id: "r1",
+        payload: { name: "Ruta Norte", points: [{ x: 10.35, y: -68.15 }] },
+      },
+      expect.objectContaining({ onSuccess: expect.any(Function) }),
+    );
+  });
+
+  it("edita sin acceder a sessionStorage ni a localStorage", async () => {
+    await expectNoStorageAccess(async () => {
+      mocks.useRoute.mockReturnValue(loaded({
+        ...route,
+        points: [{ x: 1, y: 2 }, { x: 3, y: 4 }],
+      }));
+      render(<RouteFormView id="r1" />);
+      await waitFor(() => expect(screen.getAllByLabelText("Coordenada x")).toHaveLength(2));
+
+      fireEvent.change(screen.getByLabelText("Nombre"), { target: { value: "Ruta local" } });
+      fireEvent.change(screen.getAllByLabelText("Coordenada x")[0], { target: { value: "12.5" } });
+      const editStops = screen.getAllByRole("listitem");
+      dragStop(editStops[0], editStops[1]);
+      openStopPicker();
+      placeCenterStop();
+      fireEvent.click(screen.getByRole("button", { name: "Eliminar parada 1" }));
+      fireEvent.click(within(screen.getByRole("alert", { name: "Confirmación para eliminar la parada 1" }))
+        .getByRole("button", { name: "Confirmar" }));
+      fireEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
+      fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+    });
+
+    expect(sessionStorage.getItem(STORAGE_KEY)).toBeNull();
+    expect(sessionStorage.getItem("wawa.route.edit-draft.r1")).toBeNull();
+  });
+
+  it("pide confirmación en edición y excluye la parada eliminada del PATCH", async () => {
+    mocks.useRoute.mockReturnValue(loaded({
+      ...route,
+      points: [{ x: 1, y: 2 }, { x: 3, y: 4 }],
+    }));
+    render(<RouteFormView id="r1" />);
+    await waitFor(() => expect(screen.getAllByLabelText("Coordenada x")).toHaveLength(2));
+
+    fireEvent.click(screen.getByRole("button", { name: "Eliminar parada 1" }));
+    const confirmation = screen.getByRole("alert", { name: "Confirmación para eliminar la parada 1" });
+    expect(confirmation).toHaveTextContent("¿Eliminar esta parada?");
+    fireEvent.click(within(confirmation).getByRole("button", { name: "Confirmar" }));
+
+    await waitFor(() => expect(screen.getAllByLabelText("Coordenada x")).toHaveLength(1));
+    expect(screen.getByLabelText("Coordenada x")).toHaveValue(3);
+
+    fireEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
+
+    expect(mocks.updateRoute).toHaveBeenCalledTimes(1);
+    const [variables] = mocks.updateRoute.mock.calls[0] as [{
+      id: string;
+      payload: { name: string; points: { x: number; y: number }[] };
+    }];
+    expect(variables).toEqual({
+      id: "r1",
+      payload: { name: "Ruta Norte", points: [{ x: 3, y: 4 }] },
+    });
+    expect(variables.payload.points).not.toContainEqual({ x: 1, y: 2 });
+  });
+
+  it("impide guardar sin paradas y enlaza el error con la sección de paradas", async () => {
+    mocks.useRoute.mockReturnValue(loaded({ ...route, points: [] }));
+    render(<RouteFormView id="r1" />);
+    await waitFor(() => expect(screen.getByDisplayValue("Ruta Norte")).toBeInTheDocument());
+    expect(screen.getByText("Todavía no hay paradas. Añade la primera desde el mapa.")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
+
+    const message = "La ruta debe tener al menos una parada.";
+    expect(screen.getByRole("alert")).toHaveTextContent(message);
+    const errorLink = screen.getByRole("link", { name: `Paradas: ${message}` });
+    expect(errorLink).toHaveAttribute("href", "#points");
+    fireEvent.click(errorLink);
+    expect(document.getElementById("points")).toHaveFocus();
+    expect(mocks.updateRoute).not.toHaveBeenCalled();
+  });
+
+  it("arrastra una parada y guarda el nuevo orden al crear la ruta", () => {
+    render(<RouteFormView />);
+    fillCreateForm("Ruta norte", [{ x: 1, y: 2 }, { x: 3, y: 4 }, { x: 5, y: 6 }]);
+    expect(screen.getAllByRole("listitem")).toHaveLength(3);
+
+    const stops = screen.getAllByRole("listitem");
+    const transfer = dataTransferStub();
+    fireEvent.dragStart(stops[0], { dataTransfer: transfer as unknown as DataTransfer });
+    expect(transfer.setData).toHaveBeenCalledWith("text/plain", "0");
+    expect(fireEvent.dragOver(stops[2], { dataTransfer: transfer as unknown as DataTransfer })).toBe(false);
+    expect(stops[2]).toHaveClass("border-brand-primary", "bg-brand-tint");
+
+    fireEvent.drop(stops[2], { dataTransfer: transfer as unknown as DataTransfer });
+    fireEvent.dragEnd(stops[0], { dataTransfer: transfer as unknown as DataTransfer });
+
+    expect(screen.getAllByRole("listitem").some((item) => item.classList.contains("bg-brand-tint"))).toBe(false);
+    expect(document.querySelector('[aria-live="polite"]')).toHaveTextContent("Parada movida a la posición 3.");
+    expect(screen.getAllByLabelText("Coordenada x").map((input) => (input as HTMLInputElement).value))
+      .toEqual(["3", "5", "1"]);
+
+    fireEvent.click(screen.getByRole("button", { name: "Guardar ruta" }));
+
+    expect(mocks.createRoute).toHaveBeenCalledWith(
+      { name: "Ruta norte", points: [{ x: 3, y: 4 }, { x: 5, y: 6 }, { x: 1, y: 2 }] },
+      expect.objectContaining({ onSuccess: expect.any(Function) }),
+    );
+  });
+
+  it("arrastra una parada y guarda el nuevo orden al editar la ruta", async () => {
+    mocks.useRoute.mockReturnValue(loaded({
+      ...route,
+      points: [{ x: 1, y: 2 }, { x: 3, y: 4 }, { x: 5, y: 6 }],
+    }));
+    render(<RouteFormView id="r1" />);
+    await waitFor(() => expect(screen.getAllByRole("listitem")).toHaveLength(3));
+
+    const stops = screen.getAllByRole("listitem");
+    dragStop(stops[2], stops[0]);
+
+    expect(document.querySelector('[aria-live="polite"]')).toHaveTextContent("Parada movida a la posición 1.");
+    fireEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
+
+    expect(mocks.updateRoute).toHaveBeenCalledWith(
+      {
+        id: "r1",
+        payload: { name: "Ruta Norte", points: [{ x: 5, y: 6 }, { x: 1, y: 2 }, { x: 3, y: 4 }] },
+      },
+      expect.objectContaining({ onSuccess: expect.any(Function) }),
+    );
+    expect(sessionStorage.getItem(STORAGE_KEY)).toBeNull();
+  });
+
+  it("mueve paradas con los botones de teclado y deshabilita los extremos", () => {
+    render(<RouteFormView />);
+    fillCreateForm("Ruta norte", [{ x: 1, y: 2 }, { x: 3, y: 4 }, { x: 5, y: 6 }]);
+
+    expect(screen.getByRole("button", { name: "Subir parada 1" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Bajar parada 3" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Bajar parada 1" })).toBeEnabled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Bajar parada 1" }));
+
+    expect(screen.getAllByLabelText("Coordenada x").map((input) => (input as HTMLInputElement).value))
+      .toEqual(["3", "1", "5"]);
+    expect(document.querySelector('[aria-live="polite"]')).toHaveTextContent("Parada movida a la posición 2.");
+
+    fireEvent.click(screen.getByRole("button", { name: "Guardar ruta" }));
+    expect(mocks.createRoute).toHaveBeenCalledWith(
+      { name: "Ruta norte", points: [{ x: 3, y: 4 }, { x: 1, y: 2 }, { x: 5, y: 6 }] },
+      expect.objectContaining({ onSuccess: expect.any(Function) }),
+    );
+  });
+
+  it("reubica los valores sin normalizar y los errores de coordenadas al mover una parada", () => {
+    render(<RouteFormView />);
+    fillCreateForm("Ruta norte", [{ x: 1, y: 2 }, { x: 3, y: 4 }, { x: 5, y: 6 }]);
+
+    const inputs = screen.getAllByLabelText("Coordenada x");
+    fireEvent.change(inputs[0], { target: { value: "1.10" } });
+    fireEvent.change(inputs[1], { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar ruta" }));
+
+    expect(screen.getByText("La coordenada x de la parada 2 es obligatoria.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Coordenada x de la parada 2/ }))
+      .toHaveAttribute("href", "#point-1-x");
+
+    fireEvent.click(screen.getByRole("button", { name: "Subir parada 2" }));
+
+    const moved = screen.getAllByLabelText("Coordenada x") as HTMLInputElement[];
+    expect(moved[0].value).toBe("");
+    expect(moved[1].value).toBe("1.10");
+    expect(moved[0]).toHaveAttribute("aria-invalid", "true");
+    expect(screen.queryByText("La coordenada x de la parada 2 es obligatoria.")).not.toBeInTheDocument();
+    expect(screen.getByText("La coordenada x de la parada 1 es obligatoria.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Coordenada x de la parada 1: La coordenada x de la parada 1 es obligatoria/ }))
+      .toHaveAttribute("href", "#point-0-x");
+
+    fireEvent.change(screen.getAllByLabelText("Coordenada x")[0], { target: { value: "3" } });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar ruta" }));
+    expect(mocks.createRoute).toHaveBeenCalledWith(
+      { name: "Ruta norte", points: [{ x: 3, y: 4 }, { x: 1.1, y: 2 }, { x: 5, y: 6 }] },
+      expect.objectContaining({ onSuccess: expect.any(Function) }),
+    );
+  });
+
+  it("descarta una confirmación pendiente al reordenar y elimina la parada en su nueva posición", () => {
+    render(<RouteFormView />);
+    fillCreateForm("Ruta norte", [{ x: 1, y: 2 }, { x: 3, y: 4 }, { x: 5, y: 6 }]);
+
+    fireEvent.click(screen.getByRole("button", { name: "Eliminar parada 1" }));
+    expect(screen.getByText("¿Eliminar esta parada?")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Bajar parada 1" }));
+
+    expect(screen.queryByText("¿Eliminar esta parada?")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Eliminar parada 2" })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Eliminar parada 2" }));
+    fireEvent.click(within(screen.getByRole("alert", { name: "Confirmación para eliminar la parada 2" }))
+      .getByRole("button", { name: "Confirmar" }));
+
+    expect(screen.getAllByLabelText("Coordenada x")).toHaveLength(2);
+    expect(screen.getAllByLabelText("Coordenada x").map((input) => (input as HTMLInputElement).value))
+      .toEqual(["3", "5"]);
+  });
+
+  it("limpia el destino resaltado al terminar el arrastre sin reordenar", () => {
+    render(<RouteFormView />);
+    fillCreateForm("Ruta norte", [{ x: 1, y: 2 }, { x: 3, y: 4 }]);
+
+    const stops = screen.getAllByRole("listitem");
+    const transfer = dataTransferStub();
+    fireEvent.dragStart(stops[0], { dataTransfer: transfer as unknown as DataTransfer });
+    fireEvent.dragOver(stops[1], { dataTransfer: transfer as unknown as DataTransfer });
+    expect(stops[1]).toHaveClass("bg-brand-tint");
+    fireEvent.dragEnd(stops[0], { dataTransfer: transfer as unknown as DataTransfer });
+
+    expect(screen.getAllByRole("listitem").some((item) => item.classList.contains("bg-brand-tint"))).toBe(false);
+    expect(screen.getAllByLabelText("Coordenada x").map((input) => (input as HTMLInputElement).value))
+      .toEqual(["1", "3"]);
+    expect(document.querySelector('[aria-live="polite"]')).toHaveTextContent("");
+
+    fireEvent.click(screen.getByRole("button", { name: "Guardar ruta" }));
+    expect(mocks.createRoute).toHaveBeenCalledWith(
+      { name: "Ruta norte", points: [{ x: 1, y: 2 }, { x: 3, y: 4 }] },
+      expect.objectContaining({ onSuccess: expect.any(Function) }),
+    );
   });
 
   it("permite reintentar la carga fallida de la ruta", async () => {

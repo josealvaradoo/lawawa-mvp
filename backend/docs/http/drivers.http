@@ -70,10 +70,3 @@ Content-Type: {{contentType}}
 # Sets isActive to false; the document remains in MongoDB.
 DELETE {{baseUrl}}/{{driverId}} HTTP/1.1
 Accept: {{contentType}}
-
-###
-
-### GET_DRIVER_AFTER_DELETE
-# GET /drivers/:id — 404 after SOFT_DELETE_DRIVER (deleted drivers are hidden)
-GET {{baseUrl}}/{{driverId}} HTTP/1.1
-Accept: {{contentType}}

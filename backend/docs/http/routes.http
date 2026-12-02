@@ -70,10 +70,3 @@ Content-Type: {{contentType}}
 # Sets isActive to false; the document remains in MongoDB.
 DELETE {{baseUrl}}/{{routeId}} HTTP/1.1
 Accept: {{contentType}}
-
-###
-
-### GET_ROUTE_AFTER_DELETE
-# GET /routes/:id — 404 after SOFT_DELETE_ROUTE (deleted routes are hidden)
-GET {{baseUrl}}/{{routeId}} HTTP/1.1
-Accept: {{contentType}}

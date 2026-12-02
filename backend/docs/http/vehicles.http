@@ -68,10 +68,3 @@ Content-Type: {{contentType}}
 # Sets isActive to false; the document remains in MongoDB.
 DELETE {{baseUrl}}/{{vehicleId}} HTTP/1.1
 Accept: {{contentType}}
-
-###
-
-### GET_VEHICLE_AFTER_DELETE
-# GET /vehicles/:id — 404 after SOFT_DELETE_VEHICLE (deleted vehicles are hidden)
-GET {{baseUrl}}/{{vehicleId}} HTTP/1.1
-Accept: {{contentType}}

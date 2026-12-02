@@ -1,9 +1,17 @@
 import { Module } from '@nestjs/common';
+import { MongooseModule } from '@nestjs/mongoose';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 
 @Module({
-  imports: [],
+  imports: [
+    MongooseModule.forRootAsync({
+      useFactory: () => ({
+        uri: process.env.MONGODB_URI ?? 'mongodb://127.0.0.1:27017/lawawa',
+        serverSelectionTimeoutMS: 5000,
+      }),
+    }),
+  ],
   controllers: [AppController],
   providers: [AppService],
 })

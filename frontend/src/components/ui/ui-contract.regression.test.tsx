@@ -19,7 +19,8 @@ describe("UI foundation contract", () => {
     const code = [...files(join(root, "src/app")), ...files(join(root, "src/components"))].filter((p) => /\.(ts|tsx)$/.test(p));
     for (const path of code) {
       const source = readFileSync(path, "utf8");
-      expect(source, path).not.toMatch(/class\s+\w+\s+extends\s+(React\.)?(Pure)?Component/);
+      const classComponents = [...source.matchAll(/class\s+(\w+)\s+extends\s+(React\.)?(Pure)?Component/g)].map((match) => match[1]);
+      expect(classComponents.every((name) => name.endsWith("ErrorBoundary")), path).toBe(true);
       expect(source, path).not.toMatch(/#[\da-fA-F]{3,8}\b/);
     }
     for (const path of files(join(root, "src")).filter((p) => p.endsWith(".css"))) {

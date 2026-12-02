@@ -27,6 +27,14 @@ vi.mock("@/hooks/routes/useRoutes", () => ({
   useAllRoutes: () => ({ data: mocks.routes, isPending: false, isError: false }),
 }));
 vi.mock("next/navigation", () => ({ usePathname: () => "/vehicles/VEH-1284" }));
+vi.mock("./Vehicle3DPreview", () => ({
+  Vehicle3DPreview: ({ plate }: { plate: string }) => (
+    <div>
+      <h3>Vista 3D</h3>
+      <div role="img" aria-label={`Vista 3D del vehículo ${plate}`} />
+    </div>
+  ),
+}));
 
 const vehicle: VehicleView = {
   id: "VEH-1284",
@@ -40,10 +48,13 @@ const vehicle: VehicleView = {
 };
 
 const duty: DutyView = {
-  id: "DT-8841",
+  id: "507f1f77bcf86cd799439014",
   routeId: "RUT-1",
   vehicleId: "VEH-1284",
   driverId: "DRV-1042",
+  routeName: "Ruta Norte",
+  vehicleName: "Kangoo 01",
+  driverName: "Carlos Ramírez",
   startAt: "2026-05-23T07:00:00",
   endAt: "2026-05-23T15:00:00",
   isActive: true,
@@ -94,7 +105,8 @@ describe("VehicleDetailView", () => {
     expect(screen.getByText("Renault Kangoo")).toBeInTheDocument();
     expect(screen.getByText("Blanco perla")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Documentación" })).toBeInTheDocument();
-    expect(screen.getByText("DT-8841")).toBeInTheDocument();
+    expect(screen.getByText("39014")).toBeInTheDocument();
+    expect(screen.queryByText("507f1f77bcf86cd799439014")).not.toBeInTheDocument();
     expect(screen.getByText("Ruta Norte — Planta Valencia")).toBeInTheDocument();
     expect(screen.getByText("Carlos Ramírez")).toBeInTheDocument();
 
@@ -102,6 +114,15 @@ describe("VehicleDetailView", () => {
     expect(capacity).toHaveAttribute("aria-valuemax", "18");
     expect(capacity).toHaveAttribute("aria-valuenow", "18");
     expect(screen.getByText("18 pasajeros")).toBeInTheDocument();
+  });
+
+  it("muestra la vista 3D antes de la tarjeta de capacidad en la columna derecha", () => {
+    renderDetail("VEH-1284");
+
+    const preview = screen.getByRole("heading", { name: "Vista 3D" });
+    const capacity = screen.getByRole("heading", { name: "Capacidad" });
+    expect(preview.compareDocumentPosition(capacity) & Node.DOCUMENT_POSITION_FOLLOWING).toBeGreaterThan(0);
+    expect(screen.getByRole("img", { name: "Vista 3D del vehículo ABC-1284" })).toBeInTheDocument();
   });
 
   it("ofrece una acción visible para editar el vehículo", () => {

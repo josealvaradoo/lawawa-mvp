@@ -30,6 +30,10 @@ function driverDisplayName(driver: DriverView): string {
   return `${driver.firstName} ${driver.lastName}`;
 }
 
+function shortDutyId(id: string): string {
+  return id.slice(-5);
+}
+
 export function VehicleAssignment({ vehicleId }: VehicleAssignmentProps) {
   const dutiesQuery = useAllDuties();
   const driversQuery = useAllDrivers();
@@ -74,7 +78,9 @@ export function VehicleAssignment({ vehicleId }: VehicleAssignmentProps) {
           return (
             <div key={duty.id} className="rounded-card border border-border-subtle p-4">
               <dl className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                <AssignmentItem label="Turno">{duty.id}</AssignmentItem>
+                <AssignmentItem label="Turno">
+                  <span className="font-wawa-mono tabular-nums" title={duty.id}>{shortDutyId(duty.id)}</span>
+                </AssignmentItem>
                 <AssignmentItem label="Ruta">{route?.name ?? "Ruta no disponible"}</AssignmentItem>
                 <AssignmentItem label="Conductor">{driver ? driverDisplayName(driver) : "Conductor no disponible"}</AssignmentItem>
                 <AssignmentItem label="Ventana">

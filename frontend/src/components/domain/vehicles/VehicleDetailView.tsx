@@ -8,6 +8,7 @@ import { PlateBadge } from "./PlateBadge";
 import { VehicleAssignment } from "./VehicleAssignment";
 import { VehicleCapacityBar } from "./VehicleCapacityBar";
 import { VehicleDocumentation } from "./VehicleDocumentation";
+import { Vehicle3DPreview } from "./Vehicle3DPreview";
 import { VehicleStatusPill } from "./VehicleStatusPill";
 import { VehicleTechnicalSheet } from "./VehicleTechnicalSheet";
 
@@ -25,11 +26,19 @@ export function VehicleDetailView({ id }: VehicleDetailViewProps) {
   const { data: vehicle, isPending, isError } = useVehicle(id);
 
   if (isPending) {
-    return <p role="status" className="p-8 text-sm text-text-secondary">Cargando vehículo…</p>;
+    return (
+      <p role="status" className="p-8 text-sm text-text-secondary">
+        Cargando vehículo…
+      </p>
+    );
   }
 
   if (isError) {
-    return <p role="alert" className="p-8 text-sm text-status-incident-text">No se pudo cargar el vehículo.</p>;
+    return (
+      <p role="alert" className="p-8 text-sm text-status-incident-text">
+        No se pudo cargar el vehículo.
+      </p>
+    );
   }
 
   if (!vehicle) {
@@ -67,15 +76,16 @@ export function VehicleDetailView({ id }: VehicleDetailViewProps) {
         <VehicleStatusPill isActive={vehicle.isActive} />
       </div>
       <div className="grid gap-6 xl:grid-cols-3">
-        <div className="xl:col-span-2">
+        <div className="flex flex-col xl:col-span-2 gap-6">
           <VehicleTechnicalSheet vehicle={vehicle} />
+          <VehicleAssignment vehicleId={vehicle.id} />
         </div>
         <div className="flex flex-col gap-6">
           <VehicleCapacityBar vehicle={vehicle} />
           <VehicleDocumentation vehicle={vehicle} />
+          <Vehicle3DPreview plate={vehicle.plate} />
         </div>
       </div>
-      <VehicleAssignment vehicleId={vehicle.id} />
     </div>
   );
 }

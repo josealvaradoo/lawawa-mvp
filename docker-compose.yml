@@ -1,16 +1,118 @@
+# Root .env (expected at ./ .env) supplies all runtime variables through
+# `env_file` for backend and frontend. Relevant keys:
+#   BACKEND_PORT=3000
+#   FRONTEND_PORT=3001
+#   MONGO_PORT=27017
+#   MONGO_DB=lawawa
+#   NEXT_PUBLIC_API_URL=http://localhost:3000/api
+#
+# Compose itself also reads that .env for the ${...} interpolation below.
+
 services:
   mongo:
     image: mongo:latest
     container_name: lawawa-mongo
     restart: unless-stopped
     ports:
-      - "127.0.0.1:27017:27017"
+      - "127.0.0.1:${MONGO_PORT:-27017}:27017"
     environment:
-      MONGO_INITDB_DATABASE: lawawa
+      MONGO_INITDB_DATABASE: ${MONGO_DB:-lawawa}
     volumes:
       - mongo_data:/data/db
     healthcheck:
       test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  backend:
+    container_name: lawawa-backend
+    restart: unless-stopped
+    build:
+      context: ./backend
+      dockerfile_inline: |
+        FROM node:22-alpine AS deps
+        WORKDIR /app
+        COPY package.json package-lock.json ./
+        RUN npm ci
+
+        FROM node:22-alpine AS build
+        WORKDIR /app
+        COPY --from=deps /app/node_modules ./node_modules
+        COPY package.json package-lock.json nest-cli.json tsconfig.json tsconfig.build.json ./
+        COPY src ./src
+        RUN npm run build
+
+        FROM node:22-alpine AS runtime
+        WORKDIR /app
+        ENV NODE_ENV=production
+        COPY package.json package-lock.json ./
+        RUN npm ci --omit=dev
+        COPY --from=build /app/dist ./dist
+        EXPOSE 3000
+        CMD ["node", "dist/main.js"]
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      # Inside the Compose network the host is the service name, not 127.0.0.1.
+      MONGODB_URI: mongodb://mongo:${MONGO_PORT:-27017}/${MONGO_DB:-lawawa}
+    ports:
+      - "${BACKEND_PORT:-3000}:3000"
+    depends_on:
+      mongo:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:3000/api/"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  frontend:
+    container_name: lawawa-frontend
+    restart: unless-stopped
+    build:
+      context: ./frontend
+      dockerfile_inline: |
+        FROM node:22-alpine AS deps
+        WORKDIR /app
+        COPY package.json package-lock.json ./
+        RUN npm ci
+
+        FROM node:22-alpine AS build
+        WORKDIR /app
+        ARG NEXT_PUBLIC_API_URL
+        ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
+        COPY --from=deps /app/node_modules ./node_modules
+        COPY package.json package-lock.json next.config.ts next-env.d.ts tsconfig.json eslint.config.mjs ./
+        COPY src ./src
+        RUN npm run build
+
+        FROM node:22-alpine AS runtime
+        WORKDIR /app
+        ENV NODE_ENV=production
+        ENV PORT=3000
+        COPY package.json package-lock.json next.config.ts ./
+        RUN npm ci --omit=dev
+        COPY --from=build /app/.next ./.next
+        EXPOSE 3000
+        CMD ["npm", "start"]
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:3000/api}
+    ports:
+      - "${FRONTEND_PORT:-3001}:3000"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:3000/"]
       interval: 10s
       timeout: 5s
       retries: 5

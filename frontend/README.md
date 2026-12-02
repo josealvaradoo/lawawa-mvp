@@ -26,7 +26,8 @@ npm run build      # production build
 - `src/components/ui/` — reusable primitives, each with `.tsx`, `.module.css`, and `.test.tsx`.
 - `src/components/composed/` — shell and cross-domain composed components.
 - `src/components/domain/` — domain views grouped by driver, vehicle, route, duty and overview.
-- `src/components/providers/` — in-memory `AppStateProvider` using React Context.
+- `src/components/providers/` — TanStack `QueryProvider`.
+- `src/hooks/<domain>/` — custom query hooks; components call these instead of fetching.
 - `src/styles/tokens.module.css` — Wawa design tokens; `src/app/globals.css` bridges them into Tailwind v4 with `@theme inline`.
 
-Data currently comes from typed fixtures in `src/lib/mock-data.ts`. No backend HTTP integration is wired yet.
+Data comes from the backend through service classes and TanStack Query hooks. The dev server proxies same-origin `/api/*` requests to `http://127.0.0.1:3000/api/*`, avoiding CORS. Override with `NEXT_PUBLIC_API_BASE_URL` when needed.

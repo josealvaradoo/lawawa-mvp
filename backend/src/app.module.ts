@@ -4,6 +4,7 @@ import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { DriversModule } from './drivers/driver.module';
 import { VehiclesModule } from './vehicles/vehicle.module';
+import { RoutesModule } from './routes/route.module';
 
 @Module({
   imports: [
@@ -15,6 +16,7 @@ import { VehiclesModule } from './vehicles/vehicle.module';
     }),
     DriversModule,
     VehiclesModule,
+    RoutesModule,
   ],
   controllers: [AppController],
   providers: [AppService],

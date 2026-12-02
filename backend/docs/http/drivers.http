@@ -8,12 +8,12 @@
 # variable `driverId`, which the read, edit and delete requests reuse.
 
 @host = http://127.0.0.1:3000
-@baseUrl = {{host}}/drivers
+@baseUrl = {{host}}/api/drivers
 @contentType = application/json
 @driverId = 507f1f77bcf86cd799439011
 
 ### CREATE_DRIVER
-# POST /drivers — 201 Created
+# POST /api/drivers — 201 Created
 # Body: firstName, lastName, birthdate (ISO date), dni, email, phoneNumber
 #       avatar (optional absolute URL)
 POST {{baseUrl}} HTTP/1.1
@@ -37,7 +37,7 @@ Content-Type: {{contentType}}
 ###
 
 ### LIST_DRIVERS
-# GET /drivers — 200 OK
+# GET /api/drivers — 200 OK
 # Returns only active drivers (isActive: true).
 GET {{baseUrl}} HTTP/1.1
 Accept: {{contentType}}
@@ -45,14 +45,14 @@ Accept: {{contentType}}
 ###
 
 ### GET_DRIVER
-# GET /drivers/:id — 200 OK / 400 invalid ObjectId / 404 not found or deleted
+# GET /api/drivers/:id — 200 OK / 400 invalid ObjectId / 404 not found or deleted
 GET {{baseUrl}}/{{driverId}} HTTP/1.1
 Accept: {{contentType}}
 
 ###
 
 ### UPDATE_DRIVER
-# PATCH /drivers/:id — 200 OK / 400 invalid body or id / 404 not found or deleted
+# PATCH /api/drivers/:id — 200 OK / 400 invalid body or id / 404 not found or deleted
 # Partial body: only the fields that must change. isActive cannot be set here.
 PATCH {{baseUrl}}/{{driverId}} HTTP/1.1
 Accept: {{contentType}}
@@ -66,7 +66,7 @@ Content-Type: {{contentType}}
 ###
 
 ### SOFT_DELETE_DRIVER
-# DELETE /drivers/:id — 204 No Content / 400 invalid id / 404 not found or deleted
+# DELETE /api/drivers/:id — 204 No Content / 400 invalid id / 404 not found or deleted
 # Sets isActive to false; the document remains in MongoDB.
 DELETE {{baseUrl}}/{{driverId}} HTTP/1.1
 Accept: {{contentType}}

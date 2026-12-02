@@ -1,3 +1,4 @@
+import { ApiProperty } from '@nestjs/swagger';
 import { z } from 'zod';
 
 export const dutyObjectIdSchema = z
@@ -37,4 +38,14 @@ export interface DutyView {
   startAt: Date;
   endAt: Date;
   isActive: boolean;
+}
+
+export class DutyResponseDto implements DutyView {
+  @ApiProperty() id!: string;
+  @ApiProperty() routeId!: string;
+  @ApiProperty() vehicleId!: string;
+  @ApiProperty() driverId!: string;
+  @ApiProperty({ type: Date }) startAt!: Date;
+  @ApiProperty({ type: Date }) endAt!: Date;
+  @ApiProperty() isActive!: boolean;
 }

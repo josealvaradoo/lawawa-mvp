@@ -8,12 +8,12 @@
 # variable `routeId`, which the read, edit and delete requests reuse.
 
 @host = http://127.0.0.1:3000
-@baseUrl = {{host}}/routes
+@baseUrl = {{host}}/api/routes
 @contentType = application/json
 @routeId = 507f1f77bcf86cd799439013
 
 ### CREATE_ROUTE
-# POST /routes — 201 Created
+# POST /api/routes — 201 Created
 # Body: name, points (ordered array of { x, y } numbers, at least one point)
 POST {{baseUrl}} HTTP/1.1
 Accept: {{contentType}}
@@ -34,7 +34,7 @@ Content-Type: {{contentType}}
 ###
 
 ### LIST_ROUTES
-# GET /routes — 200 OK
+# GET /api/routes — 200 OK
 # Returns only active routes (isActive: true).
 GET {{baseUrl}} HTTP/1.1
 Accept: {{contentType}}
@@ -42,14 +42,14 @@ Accept: {{contentType}}
 ###
 
 ### GET_ROUTE
-# GET /routes/:id — 200 OK / 400 invalid ObjectId / 404 not found or deleted
+# GET /api/routes/:id — 200 OK / 400 invalid ObjectId / 404 not found or deleted
 GET {{baseUrl}}/{{routeId}} HTTP/1.1
 Accept: {{contentType}}
 
 ###
 
 ### UPDATE_ROUTE
-# PATCH /routes/:id — 200 OK / 400 invalid body or id / 404 not found or deleted
+# PATCH /api/routes/:id — 200 OK / 400 invalid body or id / 404 not found or deleted
 # Partial body: name and/or the full ordered points array. isActive cannot be set here.
 PATCH {{baseUrl}}/{{routeId}} HTTP/1.1
 Accept: {{contentType}}
@@ -66,7 +66,7 @@ Content-Type: {{contentType}}
 ###
 
 ### SOFT_DELETE_ROUTE
-# DELETE /routes/:id — 204 No Content / 400 invalid id / 404 not found or deleted
+# DELETE /api/routes/:id — 204 No Content / 400 invalid id / 404 not found or deleted
 # Sets isActive to false; the document remains in MongoDB.
 DELETE {{baseUrl}}/{{routeId}} HTTP/1.1
 Accept: {{contentType}}

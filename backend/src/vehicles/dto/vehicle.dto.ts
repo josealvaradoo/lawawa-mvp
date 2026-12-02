@@ -1,3 +1,4 @@
+import { ApiProperty } from '@nestjs/swagger';
 import { z } from 'zod';
 
 export const vehicleObjectIdSchema = z
@@ -29,4 +30,15 @@ export interface VehicleView {
   maxPassengers: number;
   color: string;
   isActive: boolean;
+}
+
+export class VehicleResponseDto implements VehicleView {
+  @ApiProperty() id!: string;
+  @ApiProperty() name!: string;
+  @ApiProperty() brand!: string;
+  @ApiProperty() model!: string;
+  @ApiProperty() plate!: string;
+  @ApiProperty() maxPassengers!: number;
+  @ApiProperty() color!: string;
+  @ApiProperty() isActive!: boolean;
 }

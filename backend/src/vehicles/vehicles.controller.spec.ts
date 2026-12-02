@@ -49,68 +49,68 @@ describe('VehiclesController routes', () => {
   beforeEach(() => jest.clearAllMocks());
   afterAll(async () => app.close());
 
-  it('POST /vehicles creates a vehicle', async () => {
+  it('POST /api/vehicles creates a vehicle', async () => {
     service.create.mockResolvedValue(vehicle);
-    await request(app.getHttpServer()).post('/vehicles').send(validBody).expect(201);
+    await request(app.getHttpServer()).post('/api/vehicles').send(validBody).expect(201);
     expect(service.create).toHaveBeenCalledWith(validBody);
   });
 
-  it('POST /vehicles rejects invalid input', async () => {
+  it('POST /api/vehicles rejects invalid input', async () => {
     await request(app.getHttpServer())
-      .post('/vehicles')
+      .post('/api/vehicles')
       .send({ ...validBody, maxPassengers: -1 })
       .expect(400);
     expect(service.create).not.toHaveBeenCalled();
   });
 
-  it('GET /vehicles lists vehicles', async () => {
+  it('GET /api/vehicles lists vehicles', async () => {
     service.findAll.mockResolvedValue([vehicle]);
-    const response = await request(app.getHttpServer()).get('/vehicles').expect(200);
+    const response = await request(app.getHttpServer()).get('/api/vehicles').expect(200);
     expect(response.body).toHaveLength(1);
     expect(response.body[0].id).toBe(id);
   });
 
-  it('GET /vehicles/:id returns one vehicle', async () => {
+  it('GET /api/vehicles/:id returns one vehicle', async () => {
     service.findOne.mockResolvedValue(vehicle);
-    const response = await request(app.getHttpServer()).get(`/vehicles/${id}`).expect(200);
+    const response = await request(app.getHttpServer()).get(`/api/vehicles/${id}`).expect(200);
     expect(service.findOne).toHaveBeenCalledWith(id);
     expect(response.body.plate).toBe(validBody.plate);
   });
 
-  it('GET /vehicles/:id maps a missing vehicle to 404', async () => {
+  it('GET /api/vehicles/:id maps a missing vehicle to 404', async () => {
     service.findOne.mockRejectedValue(new NotFoundException());
-    await request(app.getHttpServer()).get(`/vehicles/${id}`).expect(404);
+    await request(app.getHttpServer()).get(`/api/vehicles/${id}`).expect(404);
   });
 
-  it('GET /vehicles/:id rejects a malformed id', async () => {
-    await request(app.getHttpServer()).get('/vehicles/not-an-id').expect(400);
+  it('GET /api/vehicles/:id rejects a malformed id', async () => {
+    await request(app.getHttpServer()).get('/api/vehicles/not-an-id').expect(400);
     expect(service.findOne).not.toHaveBeenCalled();
   });
 
-  it('PATCH /vehicles/:id edits a vehicle', async () => {
+  it('PATCH /api/vehicles/:id edits a vehicle', async () => {
     service.update.mockResolvedValue({ ...vehicle, color: 'red' });
     const response = await request(app.getHttpServer())
-      .patch(`/vehicles/${id}`)
+      .patch(`/api/vehicles/${id}`)
       .send({ color: 'red' })
       .expect(200);
     expect(service.update).toHaveBeenCalledWith(id, { color: 'red' });
     expect(response.body.color).toBe('red');
   });
 
-  it('PATCH /vehicles/:id rejects an empty body', async () => {
-    await request(app.getHttpServer()).patch(`/vehicles/${id}`).send({}).expect(400);
+  it('PATCH /api/vehicles/:id rejects an empty body', async () => {
+    await request(app.getHttpServer()).patch(`/api/vehicles/${id}`).send({}).expect(400);
     expect(service.update).not.toHaveBeenCalled();
   });
 
-  it('DELETE /vehicles/:id soft-deletes with 204 and no body', async () => {
+  it('DELETE /api/vehicles/:id soft-deletes with 204 and no body', async () => {
     service.softDelete.mockResolvedValue(undefined);
-    const response = await request(app.getHttpServer()).delete(`/vehicles/${id}`).expect(204);
+    const response = await request(app.getHttpServer()).delete(`/api/vehicles/${id}`).expect(204);
     expect(service.softDelete).toHaveBeenCalledWith(id);
     expect(response.text).toBe('');
   });
 
-  it('DELETE /vehicles/:id maps a missing vehicle to 404', async () => {
+  it('DELETE /api/vehicles/:id maps a missing vehicle to 404', async () => {
     service.softDelete.mockRejectedValue(new NotFoundException());
-    await request(app.getHttpServer()).delete(`/vehicles/${id}`).expect(404);
+    await request(app.getHttpServer()).delete(`/api/vehicles/${id}`).expect(404);
   });
 });

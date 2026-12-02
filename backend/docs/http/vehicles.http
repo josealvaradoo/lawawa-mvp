@@ -8,12 +8,12 @@
 # variable `vehicleId`, which the read, edit and delete requests reuse.
 
 @host = http://127.0.0.1:3000
-@baseUrl = {{host}}/vehicles
+@baseUrl = {{host}}/api/vehicles
 @contentType = application/json
 @vehicleId = 507f1f77bcf86cd799439012
 
 ### CREATE_VEHICLE
-# POST /vehicles — 201 Created
+# POST /api/vehicles — 201 Created
 # Body: name, brand, model, plate, maxPassengers (positive integer), color
 POST {{baseUrl}} HTTP/1.1
 Accept: {{contentType}}
@@ -35,7 +35,7 @@ Content-Type: {{contentType}}
 ###
 
 ### LIST_VEHICLES
-# GET /vehicles — 200 OK
+# GET /api/vehicles — 200 OK
 # Returns only active vehicles (isActive: true).
 GET {{baseUrl}} HTTP/1.1
 Accept: {{contentType}}
@@ -43,14 +43,14 @@ Accept: {{contentType}}
 ###
 
 ### GET_VEHICLE
-# GET /vehicles/:id — 200 OK / 400 invalid ObjectId / 404 not found or deleted
+# GET /api/vehicles/:id — 200 OK / 400 invalid ObjectId / 404 not found or deleted
 GET {{baseUrl}}/{{vehicleId}} HTTP/1.1
 Accept: {{contentType}}
 
 ###
 
 ### UPDATE_VEHICLE
-# PATCH /vehicles/:id — 200 OK / 400 invalid body or id / 404 not found or deleted
+# PATCH /api/vehicles/:id — 200 OK / 400 invalid body or id / 404 not found or deleted
 # Partial body: only the fields that must change. isActive cannot be set here.
 PATCH {{baseUrl}}/{{vehicleId}} HTTP/1.1
 Accept: {{contentType}}
@@ -64,7 +64,7 @@ Content-Type: {{contentType}}
 ###
 
 ### SOFT_DELETE_VEHICLE
-# DELETE /vehicles/:id — 204 No Content / 400 invalid id / 404 not found or deleted
+# DELETE /api/vehicles/:id — 204 No Content / 400 invalid id / 404 not found or deleted
 # Sets isActive to false; the document remains in MongoDB.
 DELETE {{baseUrl}}/{{vehicleId}} HTTP/1.1
 Accept: {{contentType}}

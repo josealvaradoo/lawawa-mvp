@@ -1,3 +1,4 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { z } from 'zod';
 
 export const objectIdSchema = z
@@ -31,4 +32,16 @@ export interface DriverView {
   phoneNumber: string;
   avatar?: string | undefined;
   isActive: boolean;
+}
+
+export class DriverResponseDto implements DriverView {
+  @ApiProperty() id!: string;
+  @ApiProperty() firstName!: string;
+  @ApiProperty() lastName!: string;
+  @ApiProperty({ type: Date }) birthdate!: Date;
+  @ApiProperty() dni!: string;
+  @ApiProperty() email!: string;
+  @ApiProperty() phoneNumber!: string;
+  @ApiPropertyOptional() avatar?: string;
+  @ApiProperty() isActive!: boolean;
 }

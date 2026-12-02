@@ -1,3 +1,4 @@
+import { ApiProperty } from '@nestjs/swagger';
 import { z } from 'zod';
 
 export const routeObjectIdSchema = z
@@ -27,4 +28,16 @@ export interface RouteView {
   name: string;
   points: RoutePointDto[];
   isActive: boolean;
+}
+
+export class RoutePointResponseDto implements RoutePointDto {
+  @ApiProperty() x!: number;
+  @ApiProperty() y!: number;
+}
+
+export class RouteResponseDto implements RouteView {
+  @ApiProperty() id!: string;
+  @ApiProperty() name!: string;
+  @ApiProperty({ type: RoutePointResponseDto, isArray: true }) points!: RoutePointDto[];
+  @ApiProperty() isActive!: boolean;
 }

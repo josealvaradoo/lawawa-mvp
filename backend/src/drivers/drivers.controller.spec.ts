@@ -51,68 +51,68 @@ describe('DriversController routes', () => {
   beforeEach(() => jest.clearAllMocks());
   afterAll(async () => app.close());
 
-  it('POST /drivers creates a driver', async () => {
+  it('POST /api/drivers creates a driver', async () => {
     service.create.mockResolvedValue(driver);
-    await request(app.getHttpServer()).post('/drivers').send(validBody).expect(201);
+    await request(app.getHttpServer()).post('/api/drivers').send(validBody).expect(201);
     expect(service.create).toHaveBeenCalledWith({ ...validBody, birthdate: new Date(validBody.birthdate) });
   });
 
-  it('POST /drivers rejects invalid input', async () => {
+  it('POST /api/drivers rejects invalid input', async () => {
     await request(app.getHttpServer())
-      .post('/drivers')
+      .post('/api/drivers')
       .send({ ...validBody, email: 'not-an-email' })
       .expect(400);
     expect(service.create).not.toHaveBeenCalled();
   });
 
-  it('GET /drivers lists drivers', async () => {
+  it('GET /api/drivers lists drivers', async () => {
     service.findAll.mockResolvedValue([driver]);
-    const response = await request(app.getHttpServer()).get('/drivers').expect(200);
+    const response = await request(app.getHttpServer()).get('/api/drivers').expect(200);
     expect(response.body).toHaveLength(1);
     expect(response.body[0].id).toBe(id);
   });
 
-  it('GET /drivers/:id returns one driver', async () => {
+  it('GET /api/drivers/:id returns one driver', async () => {
     service.findOne.mockResolvedValue(driver);
-    const response = await request(app.getHttpServer()).get(`/drivers/${id}`).expect(200);
+    const response = await request(app.getHttpServer()).get(`/api/drivers/${id}`).expect(200);
     expect(service.findOne).toHaveBeenCalledWith(id);
     expect(response.body.email).toBe(validBody.email);
   });
 
-  it('GET /drivers/:id maps a missing driver to 404', async () => {
+  it('GET /api/drivers/:id maps a missing driver to 404', async () => {
     service.findOne.mockRejectedValue(new NotFoundException());
-    await request(app.getHttpServer()).get(`/drivers/${id}`).expect(404);
+    await request(app.getHttpServer()).get(`/api/drivers/${id}`).expect(404);
   });
 
-  it('GET /drivers/:id rejects a malformed id', async () => {
-    await request(app.getHttpServer()).get('/drivers/not-an-id').expect(400);
+  it('GET /api/drivers/:id rejects a malformed id', async () => {
+    await request(app.getHttpServer()).get('/api/drivers/not-an-id').expect(400);
     expect(service.findOne).not.toHaveBeenCalled();
   });
 
-  it('PATCH /drivers/:id edits a driver', async () => {
+  it('PATCH /api/drivers/:id edits a driver', async () => {
     service.update.mockResolvedValue({ ...driver, firstName: 'Anna' });
     const response = await request(app.getHttpServer())
-      .patch(`/drivers/${id}`)
+      .patch(`/api/drivers/${id}`)
       .send({ firstName: 'Anna' })
       .expect(200);
     expect(service.update).toHaveBeenCalledWith(id, { firstName: 'Anna' });
     expect(response.body.firstName).toBe('Anna');
   });
 
-  it('PATCH /drivers/:id rejects an empty body', async () => {
-    await request(app.getHttpServer()).patch(`/drivers/${id}`).send({}).expect(400);
+  it('PATCH /api/drivers/:id rejects an empty body', async () => {
+    await request(app.getHttpServer()).patch(`/api/drivers/${id}`).send({}).expect(400);
     expect(service.update).not.toHaveBeenCalled();
   });
 
-  it('DELETE /drivers/:id soft-deletes with 204 and no body', async () => {
+  it('DELETE /api/drivers/:id soft-deletes with 204 and no body', async () => {
     service.softDelete.mockResolvedValue(undefined);
-    const response = await request(app.getHttpServer()).delete(`/drivers/${id}`).expect(204);
+    const response = await request(app.getHttpServer()).delete(`/api/drivers/${id}`).expect(204);
     expect(service.softDelete).toHaveBeenCalledWith(id);
     expect(response.text).toBe('');
   });
 
-  it('DELETE /drivers/:id maps a missing driver to 404', async () => {
+  it('DELETE /api/drivers/:id maps a missing driver to 404', async () => {
     service.softDelete.mockRejectedValue(new NotFoundException());
-    await request(app.getHttpServer()).delete(`/drivers/${id}`).expect(404);
+    await request(app.getHttpServer()).delete(`/api/drivers/${id}`).expect(404);
   });
 });
